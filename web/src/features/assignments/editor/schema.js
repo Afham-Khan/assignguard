@@ -50,7 +50,15 @@ export const editorSchema = z
 
 const endOfDayIn = (days) => setSeconds(setMinutes(setHours(addDays(new Date(), days), 23), 59), 0).toISOString()
 
-export const blankAssignment = () => ({
+const SUPPORTED = EXTENSION_GROUPS.flatMap((g) => g.items)
+
+/** Upload defaults for a new assignment from app-config (admin settings), else the built-in ones. */
+export const uploadDefaults = (config) => {
+  const exts = (config?.default_allowed_extensions ?? []).filter((e) => SUPPORTED.includes(e))
+  return { allowed_extensions: exts.length ? exts : DOC_DEFAULTS, max_file_mb: Number(config?.default_max_file_mb) || 10 }
+}
+
+export const blankAssignment = (config) => ({
   title: '',
   instructions: '',
   kind: 'text',
@@ -59,8 +67,7 @@ export const blankAssignment = () => ({
   late_until: '',
   late_penalty_per_day: 10,
   max_points: 100,
-  allowed_extensions: DOC_DEFAULTS,
-  max_file_mb: 10,
+  ...uploadDefaults(config),
   max_attempts: 3,
   similarity_enabled: true,
   similarity_threshold: 40,

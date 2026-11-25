@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { appConfigKeys } from '@/core/appConfig'
 import { dashboardKeys, useDashboard } from '@/features/dashboard/hooks/useDashboard'
 import { adminApi } from '../adminApi'
 
@@ -35,12 +36,6 @@ export const useAdminSettings = () => useQuery({ queryKey: adminKeys.settings, q
 
 export const useIntegrityReport = (params = {}, options = {}) =>
   useQuery({ queryKey: adminKeys.integrity(params), queryFn: ({ signal }) => adminApi.integrity(params, signal), placeholderData: keepPreviousData, ...options })
-
-/** Every term that has a course, from the unfiltered integrity report (no terms endpoint exists). */
-export function useTerms() {
-  const q = useIntegrityReport({}, { select: (d) => Array.from(new Set((d?.courses ?? []).map((c) => c.course.term).filter(Boolean))).sort().reverse() })
-  return q.data ?? []
-}
 
 /** After any user write: lists, the overview counts and the audit log are stale. */
 const afterUserWrite = (qc, id) => {
@@ -97,6 +92,7 @@ export function useUpdateSettings() {
     mutationFn: adminApi.updateSettings,
     onSuccess: (data) => {
       if (data) qc.setQueryData(adminKeys.settings, data)
+      qc.invalidateQueries({ queryKey: appConfigKeys.config, exact: true })
       qc.invalidateQueries({ queryKey: adminKeys.audit() })
       qc.invalidateQueries({ queryKey: dashboardKeys.me, exact: true })
     },

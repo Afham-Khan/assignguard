@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { cn } from '@/shared/lib/cn'
 import {
+  Alert,
   Button,
   ConfirmDialog,
   CopyButton,
@@ -56,7 +57,7 @@ export function JoinCodeChip({ course, canManage }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>Join code</DropdownMenuLabel>
-            <DropdownMenuItem icon={RefreshCw} onSelect={() => setConfirm(true)}>
+            <DropdownMenuItem icon={RefreshCw} disabled={course.is_archived} onSelect={() => setConfirm(true)}>
               Generate a new code
             </DropdownMenuItem>
             <DropdownMenuItem icon={course.join_enabled ? ToggleLeft : ToggleRight} disabled={course.is_archived} onSelect={() => run(toggle)}>
@@ -79,6 +80,39 @@ export function JoinCodeChip({ course, canManage }) {
         onConfirm={() => run(regenerate, () => setConfirm(false))}
       />
     </div>
+  )
+}
+
+/** Archived course: a calm notice above the tabs (write actions are hidden); the owner can restore in place. */
+export function ArchivedNotice({ course, canRestore }) {
+  const archive = useArchiveCourse(course.id)
+  return (
+    <Alert
+      tone="neutral"
+      icon={Archive}
+      title="This course is archived"
+      className="mb-6"
+      action={
+        canRestore ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={ArchiveRestore}
+            loading={archive.isPending}
+            onClick={() =>
+              archive.mutate(false, {
+                onSuccess: () => toast.success('Course restored'),
+                onError: (e) => toast.error(e.message),
+              })
+            }
+          >
+            Restore
+          </Button>
+        ) : null
+      }
+    >
+      It is read-only: no new students, assignments, announcements or references. Submissions and grades stay available.
+    </Alert>
   )
 }
 

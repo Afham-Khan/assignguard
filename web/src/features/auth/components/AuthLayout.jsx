@@ -1,5 +1,6 @@
 import { ClipboardCheck, Fingerprint, ReceiptText, ScanSearch } from 'lucide-react'
 import { Link } from 'react-router'
+import { useAppConfig } from '@/core/appConfig'
 import { Logo } from '@/shared/brand/Logo'
 import { Reveal, Stagger, StaggerItem } from '@/shared/motion'
 import { Avatar } from '@/shared/ui/Avatar'
@@ -80,6 +81,7 @@ function ProductPreview() {
  * Phones get the form only, with the logo on top.
  */
 export function AuthLayout({ title, subtitle, children, footer }) {
+  const institution = useAppConfig().config?.institution_name
   return (
     <div className="min-screen-h grid bg-surface md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <aside className="relative hidden flex-col gap-8 overflow-hidden bg-sidebar px-8 py-8 text-sidebar-ink md:flex lg:px-10 xl:px-14">
@@ -133,6 +135,7 @@ export function AuthLayout({ title, subtitle, children, footer }) {
             {footer ? <div className="mt-8 border-t border-line pt-6 text-center text-sm text-ink-muted">{footer}</div> : null}
           </Reveal>
         </div>
+        {institution ? <p className="text-center text-xs text-ink-subtle">{institution}</p> : null}
       </main>
     </div>
   )

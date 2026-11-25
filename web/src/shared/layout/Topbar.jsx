@@ -32,7 +32,8 @@ export function Breadcrumbs({ className }) {
     const head = crumbs.slice(0, -1)
     crumbs = Array.isArray(override) ? [...head, ...override] : [...head, { ...crumbs[crumbs.length - 1], label: override }]
   }
-  if (!crumbs.length) return null
+  // No crumbs (404): keep the empty slot so the search and account controls stay right-aligned.
+  if (!crumbs.length) return <div aria-hidden="true" className={cn('min-w-0', className)} />
   return (
     <nav aria-label="Breadcrumb" className={cn('min-w-0', className)}>
       <ol className="flex min-w-0 items-center gap-1 text-sm">
@@ -40,10 +41,10 @@ export function Breadcrumbs({ className }) {
           const last = i === crumbs.length - 1
           return (
             <Fragment key={`${c.to ?? ''}-${i}`}>
-              {i ? <ChevronRight className="size-3.5 shrink-0 text-ink-subtle" aria-hidden="true" /> : null}
+              {i ? <ChevronRight className="size-3.5 shrink-0 text-ink-subtle max-md:hidden" aria-hidden="true" /> : null}
               <li className={cn('min-w-0', !last && 'max-md:hidden', last ? 'truncate' : 'shrink-0')}>
                 {last || !c.to ? (
-                  <span aria-current={last ? 'page' : undefined} className={cn('truncate', last ? 'font-medium text-ink' : 'text-ink-muted')}>
+                  <span aria-current={last ? 'page' : undefined} title={last && typeof c.label === 'string' ? c.label : undefined} className={cn('truncate', last ? 'font-medium text-ink' : 'text-ink-muted')}>
                     {c.label}
                   </span>
                 ) : (
@@ -95,12 +96,7 @@ function UserMenu({ user, preview }) {
   const logout = useLogout()
   const signOut = () => {
     if (preview) return toast.info('Sign out is disabled in the UI preview.')
-    logout.mutate(undefined, {
-      onSettled: () => {
-        navigate('/login', { replace: true })
-        toast.success('Signed out')
-      },
-    })
+    logout.mutate()
     return undefined
   }
   const role = ROLE[user?.role]

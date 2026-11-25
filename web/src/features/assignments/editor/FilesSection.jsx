@@ -1,5 +1,6 @@
 import { Download, FileText, Paperclip, RotateCcw, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { useAppConfig } from '@/core/appConfig'
 import { formatFileSize } from '@/core/format'
 import { cn } from '@/shared/lib/cn'
 import { downloadFile } from '@/shared/lib/download'
@@ -15,6 +16,7 @@ const extOf = (name = '') => (name.includes('.') ? name.split('.').pop().toUpper
  * `files` saved on the server · `removed` ids queued for delete · `queued` File objects to upload.
  */
 export function FilesSection({ files = [], removed, onToggleRemove, queued, onQueue, onUnqueue, section: Section }) {
+  const maxMb = Number(useAppConfig().config?.max_upload_mb) || 10
   return (
     <Section id="files" icon={Paperclip} title="Files" description="Handouts students can download: templates, datasets, reading. Applied when you save.">
       {files.length || queued.length ? (
@@ -67,7 +69,7 @@ export function FilesSection({ files = [], removed, onToggleRemove, queued, onQu
           ))}
         </ul>
       ) : null}
-      <FileDropzone accept={HANDOUT_EXTENSIONS} maxMb={10} file={null} onFileChange={(f) => f && onQueue(f)} label="Add a handout" hint="Documents, code, slides, spreadsheets, images or a .zip — up to 10 MB each." />
+      <FileDropzone accept={HANDOUT_EXTENSIONS} maxMb={maxMb} file={null} onFileChange={(f) => f && onQueue(f)} label="Add a handout" hint={`Documents, code, slides, spreadsheets, images or a .zip — up to ${maxMb} MB each.`} />
     </Section>
   )
 }

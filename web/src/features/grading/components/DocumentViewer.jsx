@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { Download, FileWarning, RefreshCw, ScanSearch, WrapText } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -6,7 +5,6 @@ import { toast } from 'sonner'
 import { formatCount, formatFileSize, formatSmartDate } from '@/core/format'
 import { errorMessage } from '@/core/query'
 import { SimilarityCell } from '@/features/assignments/teacher/SubmissionsTab'
-import { similarityApi, similarityKeys } from '@/features/similarity/hooks/useSimilarity'
 import { downloadVersion } from '@/features/submissions/hooks/useSubmissions'
 import { cn } from '@/shared/lib/cn'
 import { Button, EmptyState, ErrorState, IconButton, Select, SkeletonText } from '@/shared/ui'
@@ -15,30 +13,13 @@ import { useVersionText } from '../hooks/useGrading'
 /** Left side of grading: similarity strip, version switcher, the extracted text. */
 export function DocumentViewer({ submission: s, assignment: a }) {
   const navigate = useNavigate()
-  const qc = useQueryClient()
   const versions = s.versions?.length ? s.versions : s.current_version ? [s.current_version] : []
   const [versionId, setVersionId] = useState(s.current_version?.id ?? versions[versions.length - 1]?.id)
   const [wrap, setWrap] = useState(true)
-  const [opening, setOpening] = useState(false)
   const version = versions.find((v) => v.id === versionId) ?? s.current_version
   const text = useVersionText(versionId)
   const mono = a.kind === 'code'
   const t = text.data
-
-  const openCompare = async () => {
-    setOpening(true)
-    const params = { search: s.student?.student_no || s.student?.name, per_page: 10 }
-    try {
-      const res = await qc.fetchQuery({ queryKey: similarityKeys.pairs(a.id, params), queryFn: ({ signal }) => similarityApi.pairs(a.id, params, signal) })
-      const top = (res.data ?? []).find((m) => m.submission_a?.id === s.id || m.submission_b?.id === s.id)
-      if (top) navigate(`/similarity/${top.id}`)
-      else toast('No matched pair found for this submission.')
-    } catch (e) {
-      toast.error(errorMessage(e))
-    } finally {
-      setOpening(false)
-    }
-  }
 
   return (
     <section aria-label="Submitted document" className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card lg:h-full">
@@ -47,8 +28,8 @@ export function DocumentViewer({ submission: s, assignment: a }) {
           <span className="text-13 font-medium text-ink-muted">Similarity</span>
           <SimilarityCell similarity={s.similarity} threshold={a.similarity_threshold ?? 40} />
           {s.similarity.flagged ? <span className="text-13 text-danger">Flagged for review</span> : null}
-          {s.similarity.flagged || Number(s.similarity.score) > 0 ? (
-            <Button size="sm" variant={s.similarity.flagged ? 'secondary' : 'ghost'} icon={ScanSearch} loading={opening} onClick={openCompare} className="ml-auto">
+          {s.top_match_id ? (
+            <Button size="sm" variant={s.similarity.flagged ? 'secondary' : 'ghost'} icon={ScanSearch} onClick={() => navigate(`/similarity/${s.top_match_id}`)} className="ml-auto">
               Open compare
             </Button>
           ) : null}

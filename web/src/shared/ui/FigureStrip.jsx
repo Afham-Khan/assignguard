@@ -32,8 +32,8 @@ function FigureBody({ item, loading }) {
     <>
       <div className="flex min-w-0 items-center gap-2.5">
         {item.icon ? <IconTile icon={item.icon} tone={item.tone ?? 'action'} size="sm" /> : null}
-        <span className="min-w-0 flex-1 truncate text-13 font-medium text-ink-muted">{item.label}</span>
-        {item.to ? <ArrowUpRight className="size-4 shrink-0 text-ink-subtle transition-colors group-hover:text-action" aria-hidden="true" /> : null}
+        <span className="min-w-0 flex-1 truncate text-13 font-medium text-ink-muted max-sm:whitespace-normal max-sm:leading-[1.25]">{item.label}</span>
+        {item.to ? <ArrowUpRight className="size-4 shrink-0 text-ink-subtle transition-colors group-hover:text-action max-sm:hidden" aria-hidden="true" /> : null}
       </div>
       <div className="mt-3 flex min-w-0 items-baseline gap-1.5">
         {loading ? (
@@ -52,7 +52,11 @@ function FigureBody({ item, loading }) {
       ) : d || item.hint ? (
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-13 text-ink-subtle">
           {d ? <DeltaChip value={d.value} direction={d.direction} good={d.good} /> : null}
-          {d?.label || item.hint ? <span className="min-w-0 truncate">{d?.label ?? item.hint}</span> : null}
+          {d?.label || item.hint ? (
+            <span className="min-w-0 truncate max-sm:whitespace-normal" title={typeof (d?.label ?? item.hint) === 'string' ? (d?.label ?? item.hint) : undefined}>
+              {d?.label ?? item.hint}
+            </span>
+          ) : null}
         </div>
       ) : null}
     </>
@@ -61,7 +65,7 @@ function FigureBody({ item, loading }) {
 
 const cellClass = (item, card) =>
   cn(
-    'group flex h-full min-w-0 flex-col bg-surface px-4 py-4 text-left sm:px-5',
+    'group flex h-full w-full min-w-0 flex-col bg-surface px-4 py-4 text-left sm:px-5',
     card && 'rounded-xl border border-line shadow-card',
     (item.to || item.onClick) && 'transition-colors duration-150 hover:bg-surface-hover focus-visible:outline-offset-[-2px]',
     item.selected && 'bg-action-soft hover:bg-action-soft',

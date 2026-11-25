@@ -24,6 +24,8 @@ const cellLook = (cell) => {
       return { cls: 'bg-action-soft text-action', label: 'Graded', tip: 'Graded' }
     case 'missing':
       return { cls: 'bg-danger-soft text-danger', label: 'Missing', tip: 'Not submitted and the deadline has passed' }
+    case 'not_required':
+      return { cls: 'text-ink-subtle', label: '—', tip: 'Not required: joined after this closed' }
     default:
       return { cls: 'text-ink-subtle', label: '—', tip: 'Not submitted yet (still open)' }
   }
@@ -166,9 +168,11 @@ export function GradebookTab({ courseId, course }) {
                     })}
                     <td className="border-b border-l border-line px-4 py-2 text-right group-hover:bg-surface-hover sm:px-5">
                       <span className="block font-display font-semibold tabular-nums text-ink">{formatPercent(s.total?.percent)}</span>
-                      <span className="block whitespace-nowrap text-xs tabular-nums text-ink-subtle">
-                        {formatScore(s.total?.earned)} / {formatScore(s.total?.possible)}
-                      </span>
+                      {s.total?.possible ? (
+                        <span className="block whitespace-nowrap text-xs tabular-nums text-ink-subtle">
+                          {formatScore(s.total?.earned)} / {formatScore(s.total?.possible)}
+                        </span>
+                      ) : null}
                     </td>
                   </tr>
                 ))}

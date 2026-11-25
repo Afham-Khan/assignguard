@@ -1,4 +1,4 @@
-import { ArrowUpRight, CalendarClock, CheckCircle2, ClipboardCheck, FileText, KeyRound, Users } from 'lucide-react'
+import { ArrowUpRight, CheckCircle2, ClipboardCheck, FileText, KeyRound, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import { formatCount } from '@/core/format'
 import { cn } from '@/shared/lib/cn'
@@ -24,10 +24,10 @@ function CardTop({ course }) {
 
 /**
  * Student course card: who teaches it and what is due next.
- * `next` is the next open assignment the student still has to hand in (or null), `nextLoading` while counting.
+ * `next` is the course's `next_due` (earliest open assignment, with `submitted`) or null.
  */
-export function StudentCourseCard({ course, next, openCount, nextLoading }) {
-  const due = next ? deadlineFor(next) : null
+export function StudentCourseCard({ course, next }) {
+  const due = next ? deadlineFor({ ...next, is_open: true }) : null
   return (
     <Link to={`/courses/${course.id}`} className={cardClass}>
       <div className="flex flex-1 flex-col p-5">
@@ -41,25 +41,26 @@ export function StudentCourseCard({ course, next, openCount, nextLoading }) {
         ) : null}
       </div>
       <div className="border-t border-line px-5 py-3.5">
-        {nextLoading ? (
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-3 w-16" />
-            <Skeleton className="h-4 w-3/4" />
-          </div>
-        ) : next ? (
+        {next ? (
           <div className="min-w-0">
-            <p className="text-xs font-medium text-ink-subtle">Next to hand in</p>
+            <p className="text-xs font-medium text-ink-subtle">{next.submitted ? 'Next due' : 'Next to hand in'}</p>
             <div className="mt-1 flex min-w-0 items-center justify-between gap-3">
               <span className="truncate text-sm font-medium text-ink">{next.title}</span>
-              <StatusPill tone={due.tone} size="sm">
-                {due.text}
-              </StatusPill>
+              {next.submitted ? (
+                <StatusPill tone="success" size="sm">
+                  Submitted
+                </StatusPill>
+              ) : (
+                <StatusPill tone={due.tone} size="sm">
+                  {due.text}
+                </StatusPill>
+              )}
             </div>
           </div>
         ) : (
           <p className="flex items-center gap-2 text-13 text-ink-muted">
             <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />
-            Nothing to hand in right now
+            {course.is_archived ? 'Course archived' : 'Nothing to hand in right now'}
           </p>
         )}
       </div>
@@ -68,12 +69,6 @@ export function StudentCourseCard({ course, next, openCount, nextLoading }) {
           <FileText className="size-3.5 text-ink-subtle" aria-hidden="true" />
           {formatCount(course.assignments_count ?? 0)} {course.assignments_count === 1 ? 'assignment' : 'assignments'}
         </span>
-        {openCount ? (
-          <span className="inline-flex items-center gap-1.5">
-            <CalendarClock className="size-3.5 text-ink-subtle" aria-hidden="true" />
-            {openCount} open
-          </span>
-        ) : null}
       </div>
     </Link>
   )

@@ -72,9 +72,11 @@ export default function NotificationsPage() {
         title="Notifications"
         subtitle="Deadlines, grades, announcements and integrity alerts."
         actions={
-          <Button variant="secondary" icon={CheckCheck} onClick={onMarkAll} loading={markAll.isPending} disabled={!unreadCount}>
-            Mark all as read
-          </Button>
+          !unreadCount && filter === 'all' && q.isSuccess && !total ? null : (
+            <Button variant="secondary" icon={CheckCheck} onClick={onMarkAll} loading={markAll.isPending} disabled={!unreadCount}>
+              Mark all as read
+            </Button>
+          )
         }
       />
 

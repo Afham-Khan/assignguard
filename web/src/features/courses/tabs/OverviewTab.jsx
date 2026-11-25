@@ -35,7 +35,7 @@ export function OverviewTab({ courseId, course, canManage }) {
             title="Assignment progress"
             description="Submitted and graded out of enrolled students."
             actions={
-              canManage ? (
+              canManage && list.length ? (
                 <Button asChild size="sm" variant="secondary" icon={Plus}>
                   <Link to={`/assignments/new?course=${courseId}`}>New</Link>
                 </Button>
@@ -69,7 +69,7 @@ export function OverviewTab({ courseId, course, canManage }) {
                   <li key={a.id} className="animate-rise-in" style={staggerStyle(i)}>
                     <Link to={`/assignments/${a.id}`} className="block px-5 py-4 transition-colors hover:bg-surface-hover focus-visible:outline-offset-[-2px]">
                       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                        <span className="min-w-0 truncate text-sm font-medium text-ink">{a.title}</span>
+                        <span className="min-w-0 truncate text-sm font-medium text-ink" title={a.title}>{a.title}</span>
                         <span className="flex items-center gap-2">
                           {c.flagged ? (
                             <StatusPill tone="danger" size="sm">

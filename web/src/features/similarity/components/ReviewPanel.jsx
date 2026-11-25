@@ -11,6 +11,32 @@ const HELP = {
   confirmed: 'Recorded as misconduct. Both submissions stay flagged.',
 }
 
+const VERB = { pending: 'reset to pending', dismissed: 'dismissed', confirmed: 'confirmed' }
+
+/** Every decision on this match, newest first (GET similarity/{id} `history`), as a compact timeline. */
+function ReviewHistory({ history }) {
+  return (
+    <div>
+      <p className="mb-2 text-xs font-medium text-ink-subtle">History</p>
+      <ol className="relative space-y-3 border-l border-line pl-4">
+        {history.map((h, i) => (
+          <li key={`${h.at}-${i}`} className="relative">
+            <span aria-hidden="true" className="absolute -left-[21px] top-1.5 size-2 rounded-full border-2 border-surface bg-ink-subtle" />
+            <p className="text-13">
+              <span className="font-medium text-ink">{h.reviewer?.name ?? 'A teacher'}</span>{' '}
+              <span className="text-ink-muted">
+                {VERB[h.status] ?? h.status}
+                {h.from && h.from !== h.status && h.status !== 'pending' ? ` (was ${h.from})` : ''} · {formatSmartDate(h.at)}
+              </span>
+            </p>
+            {h.note ? <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap text-13 text-ink-muted">{h.note}</p> : null}
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
 /** Decision for one match: dismiss (false positive), confirm (note required), or back to pending. */
 export function ReviewPanel({ match, canReview = true }) {
   const review = useReviewMatch(match.id)
@@ -65,6 +91,7 @@ export function ReviewPanel({ match, canReview = true }) {
             {match.review_note ? <p className="mt-2 whitespace-pre-wrap text-13 text-ink">{match.review_note}</p> : null}
           </div>
         ) : null}
+        {match.history?.length > 1 ? <ReviewHistory history={match.history} /> : null}
         {canReview ? (
           <>
             <Textarea

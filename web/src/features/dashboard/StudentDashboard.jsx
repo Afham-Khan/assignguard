@@ -1,11 +1,10 @@
 import { ArrowRight, BookOpen, CalendarClock, CheckCircle2, FileCheck2, GraduationCap, KeyRound, Percent, ReceiptText } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { useMe } from '@/core/auth'
 import { formatDate, formatPercent, formatScore, formatSmartDate, toDate } from '@/core/format'
 import { errorMessage } from '@/core/query'
-import { deadlineFor, studentStatus } from '@/features/assignments/assignmentStatus'
-import { useStudentAssignments } from '@/features/assignments/hooks/useAssignments'
+import { deadlineFor } from '@/features/assignments/assignmentStatus'
 import { JoinCourseDialog } from '@/features/courses/components/JoinCourseDialog'
 import { ReceiptSheet } from '@/features/submissions/components/ReceiptSheet'
 import { PageContainer } from '@/shared/layout/PageContainer'
@@ -16,50 +15,6 @@ import { useDashboard } from './hooks/useDashboard'
 const greeting = (d) => {
   const h = d.getHours()
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
-}
-
-/** Payload empty (endpoint not built) → derive the same shape from courses + assignments. */
-function useStudentHome() {
-  const dash = useDashboard()
-  const hasPayload = Boolean(dash.data && dash.data.role === 'student')
-  const fallback = useStudentAssignments({ enabled: dash.isSuccess && !hasPayload })
-
-  const derived = useMemo(() => {
-    if (hasPayload || !dash.isSuccess) return null
-    const list = fallback.assignments
-    const open = list.filter((a) => a.is_open).sort((x, y) => (x.due_at ?? '').localeCompare(y.due_at ?? ''))
-    const graded = list.filter((a) => studentStatus(a).key === 'graded')
-    const pcts = graded.map((a) => studentStatus(a).percent).filter((p) => p !== null)
-    return {
-      stats: {
-        courses: fallback.courses.length,
-        submitted: list.filter((a) => a.my_submission?.attempts > 0).length,
-        average: pcts.length ? pcts.reduce((s, p) => s + p, 0) / pcts.length : null,
-        upcoming_count: open.filter((a) => !(a.my_submission?.attempts > 0)).length,
-      },
-      due_soon: open.slice(0, 5).map((a) => ({ ...a, course: a.course, submitted: a.my_submission?.attempts > 0, is_late_window: a.is_past_due })),
-      recent_grades: graded
-        .sort((x, y) => (y.my_submission?.grade?.released_at ?? '').localeCompare(x.my_submission?.grade?.released_at ?? ''))
-        .slice(0, 5)
-        .map((a) => ({
-          submission_id: a.my_submission.id,
-          assignment: { id: a.id, title: a.title },
-          course: a.course,
-          final_score: a.my_submission.grade.final_score,
-          max_points: a.max_points,
-          released_at: a.my_submission.grade.released_at,
-        })),
-      recent_receipts: [],
-    }
-  }, [hasPayload, dash.isSuccess, fallback.assignments, fallback.courses])
-
-  return {
-    data: hasPayload ? dash.data : derived,
-    isPending: dash.isPending || (!hasPayload && dash.isSuccess && fallback.isPending),
-    error: dash.error ?? (hasPayload ? null : fallback.error),
-    refetch: () => (dash.error ? dash.refetch() : fallback.refetch()),
-    isFetching: dash.isFetching || fallback.isFetching,
-  }
 }
 
 function RowsSkeleton({ rows = 4 }) {
@@ -83,8 +38,8 @@ export function StudentDashboard() {
   const now = useNow(60_000)
   const [joining, setJoining] = useState(false)
   const [receiptFor, setReceiptFor] = useState(null)
-  const home = useStudentHome()
-  const d = home.data
+  const home = useDashboard()
+  const d = home.data?.role === 'student' ? home.data : null
   const stats = d?.stats ?? {}
   const firstName = (user?.name ?? '').split(' ')[0]
   const weekAhead = (d?.due_soon ?? []).filter((a) => {
@@ -110,9 +65,11 @@ export function StudentDashboard() {
         title={`${greeting(now)}${firstName ? `, ${firstName}` : ''}`}
         subtitle={formatDate(now.toISOString(), 'EEEE d MMMM')}
         actions={
-          <Button variant="secondary" icon={KeyRound} onClick={() => setJoining(true)}>
-            Join a course
-          </Button>
+          noCourses ? null : (
+            <Button variant="secondary" icon={KeyRound} onClick={() => setJoining(true)}>
+              Join a course
+            </Button>
+          )
         }
       />
 
@@ -137,7 +94,13 @@ export function StudentDashboard() {
             items={[
               { label: 'Courses', value: stats.courses ?? 0, icon: BookOpen, to: '/courses', hint: 'enrolled this term' },
               { label: 'Due this week', value: weekAhead, icon: CalendarClock, tone: 'warning', emphasis: weekAhead > 0, hint: `${stats.upcoming_count ?? 0} open to submit in total` },
-              { label: 'Submitted', value: stats.submitted ?? 0, icon: FileCheck2, to: '/my-submissions', hint: 'assignments handed in' },
+              {
+                label: 'Submitted',
+                value: stats.submitted ?? 0,
+                icon: FileCheck2,
+                to: '/my-submissions',
+                hint: stats.missing ? `${stats.missing} missing` : 'assignments handed in',
+              },
               {
                 label: 'Average grade',
                 value: stats.average === null || stats.average === undefined ? '—' : Number(stats.average),
@@ -175,9 +138,9 @@ export function StudentDashboard() {
                       <li key={a.id} className="animate-rise-in" style={staggerStyle(i)}>
                         <Link to={`/assignments/${a.id}`} className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-hover focus-visible:outline-offset-[-2px]">
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium text-ink">{a.title}</span>
+                            <span className="block truncate text-sm font-medium text-ink" title={a.title}>{a.title}</span>
                             <span className="mt-0.5 block truncate text-13 text-ink-subtle">
-                              <span className="font-mono">{a.course?.code}</span> · Due {formatSmartDate(a.due_at, now)}
+                              <span className="font-mono">{a.course?.code}</span> · Due {formatSmartDate(a.due_at, now, { inline: true })}
                             </span>
                           </span>
                           <span className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">

@@ -46,9 +46,22 @@ export function useReviewMatch(matchId) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body) => similarityApi.review(matchId, body),
-    onSuccess: (data) => {
+    onSuccess: (data, body) => {
+      // The PUT answers the match without history: prepend this decision (same shape as GET history[]).
       qc.setQueryData(similarityKeys.match(matchId), (old) =>
-        old ? { ...old, review_status: data.review_status, review_note: data.review_note, reviewer: data.reviewer, reviewed_at: data.reviewed_at } : old,
+        old
+          ? {
+              ...old,
+              review_status: data.review_status,
+              review_note: data.review_note,
+              reviewer: data.reviewer,
+              reviewed_at: data.reviewed_at,
+              history: [
+                { status: data.review_status, from: old.review_status, note: body?.note ?? null, reviewer: data.reviewer ? { id: data.reviewer.id, name: data.reviewer.name } : null, at: data.reviewed_at },
+                ...(old.history ?? []),
+              ],
+            }
+          : old,
       )
       const assignmentId = data.assignment_id
       if (assignmentId) {

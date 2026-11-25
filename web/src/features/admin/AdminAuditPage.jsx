@@ -1,4 +1,4 @@
-import { ArrowUpRight, ListFilter, ScrollText, Tags, UserRound } from 'lucide-react'
+import { ArrowUpRight, ListFilter, ScrollText, Tags } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { formatDateTime, formatRelative } from '@/core/format'
@@ -9,9 +9,8 @@ import { cn } from '@/shared/lib/cn'
 import { Avatar, Button, CopyButton, DataTable, DateRangeFilter, KeyValueList, PageHeader, SideSheet, useTableState } from '@/shared/ui'
 import { ACTION_GROUPS, actionPhrase, actionTone, describeEvent, subjectLabel, subjectLink } from './auditActions'
 import { RoleBadge } from './components/RoleBadge'
-import { useAdminUsers, useAuditLogs } from './hooks/useAdmin'
+import { useAuditLogs } from './hooks/useAdmin'
 
-const ACTOR_PARAMS = { per_page: 100, sort: 'name', direction: 'asc' }
 const TONE_TEXT = { danger: 'text-danger', warning: 'text-warning', neutral: 'text-ink' }
 
 const metaLabel = (key) => key.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
@@ -107,7 +106,7 @@ function EventSheet({ event, onOpenChange, onFilterActor }) {
             <p className="rounded-lg border border-dashed border-line-strong px-4 py-4 text-center text-13 text-ink-muted">No extra details were recorded for this event.</p>
           )}
           {event.actor ? (
-            <Button variant="secondary" icon={ListFilter} className="mt-6" onClick={() => onFilterActor(event.actor.id)}>
+            <Button variant="secondary" icon={ListFilter} className="mt-6" onClick={() => onFilterActor(event.actor.name)}>
               Show only {event.actor.name}&rsquo;s activity
             </Button>
           ) : null}
@@ -119,13 +118,12 @@ function EventSheet({ event, onOpenChange, onFilterActor }) {
 
 /** Everything that changed, newest first (50 per page). Filters live in the URL so a filtered view can be shared. */
 export default function AdminAuditPage() {
-  const t = useTableState({ filters: ['action', 'actor_id', 'from', 'to'], defaultPageSize: 50, defaultSort: { id: 'created_at', desc: true } })
+  const t = useTableState({ filters: ['action', 'actor', 'from', 'to'], defaultPageSize: 50, defaultSort: { id: 'created_at', desc: true } })
   const now = useNow(60_000)
   const [open, setOpen] = useState(null)
-  const actors = useAdminUsers(ACTOR_PARAMS)
   const f = t.filters
   const params = useMemo(
-    () => ({ ...t.params, action: f.action[0], actor_id: f.actor_id[0], from: f.from[0], to: f.to[0] }),
+    () => ({ ...t.params, action: f.action[0], actor: f.actor[0], from: f.from[0], to: f.to[0] }),
     [t.params, f],
   )
   const q = useAuditLogs(params)
@@ -183,7 +181,6 @@ export default function AdminAuditPage() {
     [now],
   )
 
-  const actorOptions = (actors.data?.data ?? []).map((u) => ({ value: String(u.id), label: u.name, hint: u.email }))
   const dated = Boolean(f.from[0] || f.to[0])
 
   return (
@@ -202,8 +199,8 @@ export default function AdminAuditPage() {
         refreshing={q.isFetching}
         filters={[
           { id: 'action', label: 'Area', icon: Tags, options: ACTION_GROUPS, value: f.action[0] ?? '', onChange: (v) => t.setFilter('action', v) },
-          { id: 'actor_id', label: 'Person', icon: UserRound, options: actorOptions, value: f.actor_id[0] ?? '', onChange: (v) => t.setFilter('actor_id', v) },
         ]}
+        search={{ value: f.actor[0] ?? '', onChange: (v) => t.setFilter('actor', v), placeholder: 'Person: name or email' }}
         toolbar={<DateRangeFilter label="Date" from={f.from[0] ?? ''} to={f.to[0] ?? ''} onChange={(r) => t.setFilters({ from: r.from, to: r.to })} />}
         onClearFilters={t.reset}
         sorting={t.sorting}
@@ -223,9 +220,9 @@ export default function AdminAuditPage() {
       <EventSheet
         event={open}
         onOpenChange={(o) => !o && setOpen(null)}
-        onFilterActor={(id) => {
+        onFilterActor={(name) => {
           setOpen(null)
-          t.setFilter('actor_id', String(id))
+          t.setFilter('actor', name)
         }}
       />
     </PageContainer>

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
+import { useAppConfig } from '@/core/appConfig'
 import { ApiError, apiQuery } from '@/core/query'
 import { dashboardKeys } from '@/features/dashboard/hooks/useDashboard'
 import { cn } from '@/shared/lib/cn'
@@ -14,7 +15,7 @@ import { assignmentKeys } from '../hooks/useAssignments'
 import { teacherAssignmentApi } from '../hooks/useTeacherAssignment'
 import { FilesSection } from './FilesSection'
 import { RubricSection } from './RubricSection'
-import { blankAssignment, editorSchema, mapServerField, SECTION_OF, toBody, toCriteria, toForm } from './schema'
+import { blankAssignment, editorSchema, mapServerField, SECTION_OF, toBody, toCriteria, toForm, uploadDefaults } from './schema'
 import { DetailsSection, EditorSection, IntegritySection, RulesSection, ScheduleSection } from './Sections'
 
 const SECTIONS = [
@@ -98,7 +99,8 @@ export function AssignmentEditor({ assignment, courseId }) {
   const navigate = useNavigate()
   const location = useLocation()
   const qc = useQueryClient()
-  const [defaults] = useState(() => (assignment ? toForm(assignment) : blankAssignment()))
+  const { config } = useAppConfig()
+  const [defaults] = useState(() => (assignment ? toForm(assignment) : blankAssignment(config)))
   const savedRubric = useRef(JSON.stringify(toCriteria(defaults.rubric)))
   const form = useForm({ resolver: zodResolver(editorSchema), defaultValues: defaults, mode: 'onTouched' })
   const { handleSubmit, formState, reset, setError, getValues } = form
@@ -113,6 +115,14 @@ export function AssignmentEditor({ assignment, courseId }) {
   const rubricLocked = Boolean(assignment?.rubric_locked)
   const isDraft = !assignment || assignment.status === 'draft'
   const dirty = formState.isDirty || queued.length > 0 || removed.length > 0
+
+  // A new assignment opened before app-config arrived: take the admin's upload defaults once, if untouched.
+  const configApplied = useRef(Boolean(config))
+  useEffect(() => {
+    if (editing || !config || configApplied.current) return
+    configApplied.current = true
+    if (!formState.isDirty) reset({ ...getValues(), ...uploadDefaults(config) })
+  }, [config, editing, formState.isDirty, reset, getValues])
   const guard = useUnsavedChanges(dirty && !saving)
 
   useEffect(() => {

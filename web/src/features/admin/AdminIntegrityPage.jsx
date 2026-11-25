@@ -3,10 +3,11 @@ import { useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { formatCount, formatPercent } from '@/core/format'
 import { errorMessage } from '@/core/query'
+import { useTermOptions } from '@/features/courses/hooks/useCourses'
 import { PageContainer } from '@/shared/layout/PageContainer'
 import { cn } from '@/shared/lib/cn'
 import { Card, DataTable, ErrorState, FigureStrip, PageHeader, Reveal, ScoreBadge, StatusPill } from '@/shared/ui'
-import { useAdminSettings, useIntegrityReport, useTerms } from './hooks/useAdmin'
+import { useAdminSettings, useIntegrityReport } from './hooks/useAdmin'
 
 const flagTone = (rate) => (rate >= 25 ? 'bg-danger' : rate >= 10 ? 'bg-warning' : 'bg-success')
 
@@ -51,7 +52,7 @@ export default function AdminIntegrityPage() {
   const archived = sp.get('archived') ?? ''
   const params = useMemo(() => ({ ...(term ? { term } : {}), ...(archived ? { archived } : {}) }), [term, archived])
   const q = useIntegrityReport(params)
-  const terms = useTerms()
+  const terms = useTermOptions()
   const settings = useAdminSettings()
   const threshold = settings.data?.values?.default_similarity_threshold ?? 40
   const s = q.data?.summary
@@ -138,7 +139,7 @@ export default function AdminIntegrityPage() {
               { label: 'Checked', value: s?.checked ?? 0, icon: FileSearch, hint: s ? `of ${formatCount(s.submissions)} submissions` : undefined },
               { label: 'Flagged', value: s?.flagged ?? 0, icon: ShieldAlert, tone: 'danger', hint: s ? `in ${formatCount(flaggedCourses)} of ${formatCount(s.courses)} ${s.courses === 1 ? 'course' : 'courses'}` : undefined },
               { label: 'Flag rate', value: s?.flag_rate ?? 0, decimals: 1, unit: '%', icon: ShieldCheck, tone: (s?.flag_rate ?? 0) >= 25 ? 'danger' : 'action', emphasis: (s?.flag_rate ?? 0) >= 25 },
-              { label: 'Waiting for review', value: s?.pending_review ?? 0, icon: ShieldQuestion, tone: 'warning', emphasis: Boolean(s?.pending_review), hint: 'Matches a teacher has not decided' },
+              { label: 'Waiting for review', value: s?.pending_review ?? 0, icon: ShieldQuestion, tone: 'warning', emphasis: Boolean(s?.pending_review), hint: 'No teacher decision yet' },
               { label: 'Confirmed', value: s?.confirmed ?? 0, icon: CheckCheck, tone: 'danger', hint: s ? `${formatCount(s.dismissed)} dismissed` : undefined },
             ]}
           />
@@ -164,7 +165,7 @@ export default function AdminIntegrityPage() {
             error={q.error ? errorMessage(q.error) : undefined}
             onRetry={q.refetch}
             filters={[
-              { id: 'term', label: 'Term', icon: CalendarRange, options: terms.map((v) => ({ value: v, label: v })), value: term, onChange: (v) => setParams({ term: v }) },
+              { id: 'term', label: 'Term', icon: CalendarRange, options: terms, value: term, onChange: (v) => setParams({ term: v }) },
               { id: 'archived', label: 'Archived', icon: Archive, options: [{ value: 'false', label: 'Hide archived courses' }], value: archived, onChange: (v) => setParams({ archived: v }) },
             ]}
             onClearFilters={() => setParams({ term: '', archived: '' })}

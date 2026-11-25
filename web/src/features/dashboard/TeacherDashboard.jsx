@@ -147,8 +147,11 @@ function Deadlines({ items, loading }) {
               <li key={a.id}>
                 <Link to={`/assignments/${a.id}/overview`} className={cn(rowLink, 'items-start')} style={staggerStyle(i)}>
                   <span className="min-w-0 flex-1">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-sm font-medium text-ink">{a.title}</span>
+                    <span className="flex min-w-0 items-start justify-between gap-3">
+                      <span className="truncate text-sm font-medium text-ink" title={a.title}>{a.title}</span>
+                      <StatusPill tone={d.tone} size="sm" dot={false}>
+                        {d.text}
+                      </StatusPill>
                     </span>
                     <span className="mt-0.5 block truncate text-13 text-ink-muted">
                       <span className="font-medium text-ink-subtle">{a.course.code}</span> · {formatShortDateTime(a.due_at)}
@@ -163,9 +166,6 @@ function Deadlines({ items, loading }) {
                       valueText={`${a.submitted} of ${a.enrolled}`}
                     />
                   </span>
-                  <StatusPill tone={d.tone} size="sm" dot={false}>
-                    {d.text}
-                  </StatusPill>
                 </Link>
               </li>
             )
@@ -193,7 +193,7 @@ function CourseProgress({ courses, loading, error, onRetry }) {
         ),
       },
       { accessorKey: 'students', header: 'Students', meta: { align: 'end' }, cell: ({ getValue }) => formatCount(getValue()) },
-      { accessorKey: 'open_assignments', header: 'Open', meta: { align: 'end', hideBelow: 'md', label: 'Open assignments' }, cell: ({ getValue }) => formatCount(getValue()) },
+      { accessorKey: 'open_assignments', header: 'Open', meta: { align: 'end', hideBelow: '2xl', label: 'Open assignments' }, cell: ({ getValue }) => formatCount(getValue()) },
       { accessorKey: 'submitted', header: 'Submitted', meta: { align: 'end' }, cell: ({ getValue }) => formatCount(getValue()) },
       {
         id: 'graded',
@@ -201,7 +201,7 @@ function CourseProgress({ courses, loading, error, onRetry }) {
         header: 'Graded',
         meta: { exportValue: (r) => `${r.graded}/${r.submitted}` },
         cell: ({ row }) => (
-          <span className="flex min-w-[110px] max-w-[180px] flex-col gap-1">
+          <span className="flex min-w-[110px] max-w-[160px] flex-col gap-1">
             <span className="text-13 tabular-nums text-ink">
               {row.original.graded}
               <span className="text-ink-subtle"> / {row.original.submitted}</span>
@@ -210,7 +210,7 @@ function CourseProgress({ courses, loading, error, onRetry }) {
           </span>
         ),
       },
-      { accessorKey: 'released', header: 'Released', meta: { align: 'end', hideBelow: 'lg' }, cell: ({ getValue }) => formatCount(getValue()) },
+      { accessorKey: 'released', header: 'Released', meta: { align: 'end', hideBelow: '2xl' }, cell: ({ getValue }) => formatCount(getValue()) },
       {
         accessorKey: 'flagged',
         header: 'Flagged',

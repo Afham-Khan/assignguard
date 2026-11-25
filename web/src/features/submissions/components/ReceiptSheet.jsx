@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { formatDateTime, formatFileSize } from '@/core/format'
 import { errorMessage } from '@/core/query'
 import { Button, CopyButton, ErrorState, KeyValueList, SheetActions, SideSheet, Skeleton, StatusPill } from '@/shared/ui'
-import { useMySubmission, useReceipt } from '../hooks/useSubmissions'
+import { useReceipt } from '../hooks/useSubmissions'
 
 const printOnly = () => {
   const body = document.body
@@ -84,17 +84,10 @@ function PrintableReceipt({ receipt }) {
 
 /**
  * A version's receipt (GET /versions/{id}/receipt) in a side sheet, with Print and a link to public verification.
- * Pass `versionId`, or `assignmentId` to show the latest version of the student's submission.
  */
-export function ReceiptSheet({ open, onOpenChange, versionId, assignmentId }) {
-  const mine = useMySubmission(assignmentId, { enabled: open && !versionId && Boolean(assignmentId) })
-  const latest = mine.data?.submission?.versions?.reduce((a, v) => (!a || v.version_no > a.version_no ? v : a), null)
-  const id = versionId ?? latest?.id
-  const q = useReceipt(id, { enabled: open && Boolean(id) })
+export function ReceiptSheet({ open, onOpenChange, versionId }) {
+  const q = useReceipt(versionId, { enabled: open && Boolean(versionId) })
   const r = q.data
-  const loading = q.isPending && (Boolean(id) || mine.isPending)
-  const noVersion = !versionId && mine.isSuccess && !latest
-  const error = q.error ?? mine.error
 
   return (
     <SideSheet
@@ -121,11 +114,9 @@ export function ReceiptSheet({ open, onOpenChange, versionId, assignmentId }) {
         ) : null
       }
     >
-      {error ? (
-        <ErrorState compact description={errorMessage(error)} onRetry={() => (q.error ? q.refetch() : mine.refetch())} />
-      ) : noVersion ? (
-        <p className="text-sm text-ink-muted">Nothing has been submitted yet, so there is no receipt.</p>
-      ) : loading || !r ? (
+      {q.error ? (
+        <ErrorState compact description={errorMessage(q.error)} onRetry={q.refetch} />
+      ) : !r ? (
         <div className="flex flex-col gap-4" role="status" aria-label="Loading receipt">
           {Array.from({ length: 7 }, (_, i) => (
             <div key={i} className="grid gap-2 sm:grid-cols-[38%_1fr]">

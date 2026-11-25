@@ -9,7 +9,8 @@ import { Alert, Button, Card, ErrorState, Field, Input, NumberStepper, PageHeade
 import { useAdminSettings, useUpdateSettings } from './hooks/useAdmin'
 
 const DOCUMENTS = ['pdf', 'docx', 'txt', 'md']
-const KEYS = ['institution_name', 'default_allowed_extensions', 'max_upload_mb', 'default_similarity_threshold', 'ai_enabled']
+const KEYS = ['institution_name', 'default_allowed_extensions', 'max_upload_mb', 'default_max_file_mb', 'default_similarity_threshold', 'ai_enabled']
+const MAX_UPLOAD_MB = 25
 
 const same = (a, b) => (Array.isArray(a) ? Array.isArray(b) && a.length === b.length && a.every((x) => b.includes(x)) : a === b)
 
@@ -127,6 +128,7 @@ function SettingsForm({ initial, supported }) {
   const localErrors = {
     institution_name: draft.institution_name.trim().length < 2 ? 'Enter at least 2 characters.' : undefined,
     default_allowed_extensions: draft.default_allowed_extensions.length ? undefined : 'Keep at least one file type.',
+    default_max_file_mb: Number(draft.default_max_file_mb) > Number(draft.max_upload_mb) ? 'Keep it at or below the maximum upload size.' : undefined,
   }
   const shown = (k) => errors[k] ?? (changed.includes(k) ? localErrors[k] : undefined)
   const blocked = Object.values(localErrors).some(Boolean)
@@ -157,17 +159,31 @@ function SettingsForm({ initial, supported }) {
 
         <Section icon={FileUp} title="Submission defaults" description="Starting values for new assignments. Teachers can tighten them per assignment; existing assignments keep their own rules." delay={0.05}>
           <ExtensionChips supported={supported} value={draft.default_allowed_extensions} onChange={(v) => set('default_allowed_extensions', v)} error={shown('default_allowed_extensions')} />
-          <NumberStepper
-            label="Maximum upload size"
-            hint="The site-wide ceiling per file (1–50 MB). New assignments start at 10 MB or this limit, whichever is lower."
-            min={1}
-            max={50}
-            value={draft.max_upload_mb}
-            onChange={(v) => set('max_upload_mb', v)}
-            suffix="MB"
-            error={shown('max_upload_mb')}
-            className="max-w-xs"
-          />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <NumberStepper
+              label="Maximum upload size"
+              hint={`The site-wide ceiling per file (1–${MAX_UPLOAD_MB} MB). No assignment can allow more.`}
+              min={1}
+              max={MAX_UPLOAD_MB}
+              value={draft.max_upload_mb}
+              onChange={(v) => {
+                set('max_upload_mb', v)
+                if (Number(draft.default_max_file_mb) > Number(v)) set('default_max_file_mb', v)
+              }}
+              suffix="MB"
+              error={shown('max_upload_mb')}
+            />
+            <NumberStepper
+              label="Default file size"
+              hint="What new assignments start with. Teachers can change it, up to the maximum."
+              min={1}
+              max={Number(draft.max_upload_mb) || MAX_UPLOAD_MB}
+              value={draft.default_max_file_mb}
+              onChange={(v) => set('default_max_file_mb', v)}
+              suffix="MB"
+              error={shown('default_max_file_mb')}
+            />
+          </div>
         </Section>
 
         <Section icon={ShieldCheck} title="Integrity" description="When a submission counts as flagged. A flag asks a teacher to compare the work — it is never a verdict." delay={0.08}>

@@ -6,7 +6,7 @@ import { errorMessage } from '@/core/query'
 import { useCrumb } from '@/core/store'
 import { PageContainer } from '@/shared/layout/PageContainer'
 import { Avatar, Button, Card, ErrorState, PageHeader, SectionTabs, Skeleton, StatusPill } from '@/shared/ui'
-import { CourseOwnerActions, JoinCodeChip } from './components/CourseHeaderActions'
+import { ArchivedNotice, CourseOwnerActions, JoinCodeChip } from './components/CourseHeaderActions'
 import { useCourse } from './hooks/useCourses'
 import { AnnouncementsTab } from './tabs/AnnouncementsTab'
 import { GradebookTab } from './tabs/GradebookTab'
@@ -129,8 +129,10 @@ export default function CoursePage() {
           }
         />
       )}
+      {course?.is_archived && !student ? <ArchivedNotice course={course} canRestore={canManage} /> : null}
       <SectionTabs aria-label="Course sections" items={tabs.map((t) => ({ to: `/courses/${courseId}/${t.key}`, label: t.label, icon: t.icon }))} className="mb-6" />
-      <Tab courseId={courseId} course={course} canManage={canManage} user={user} />
+      {/* Archived courses are read-only: tabs get no write actions. */}
+      <Tab courseId={courseId} course={course} canManage={canManage && !course?.is_archived} user={user} />
     </PageContainer>
   )
 }

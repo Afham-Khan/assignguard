@@ -37,7 +37,7 @@ export default function AssignmentEditorPage() {
   const code = a?.course?.code ?? course.data?.code
   useCrumb(editing ? a?.title : code ? `New in ${code}` : undefined)
 
-  const back = editing ? { to: `/assignments/${assignmentId}/overview`, label: a?.title ?? 'Assignment' } : courseId ? { to: `/courses/${courseId}/assignments`, label: code ?? 'Course' } : { to: '/courses', label: 'Courses' }
+  const back = editing ? { to: `/assignments/${assignmentId}/overview`, label: 'Back to assignment' } : courseId ? { to: `/courses/${courseId}/assignments`, label: code ?? 'Course' } : { to: '/courses', label: 'Courses' }
 
   if (!editing && !courseId) {
     return (

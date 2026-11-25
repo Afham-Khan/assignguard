@@ -29,14 +29,18 @@ export const formatRelative = (value, now = new Date()) => {
   return formatDistanceToNowStrict(d, { addSuffix: true })
 }
 
-/** "Today, 14:05" · "Yesterday, 09:10" · "24 Nov 2026" */
-export const formatSmartDate = (value, now = new Date()) => {
+/**
+ * "Today, 14:05" · "Yesterday, 09:10" · "24 Nov 2026". Mid-sentence ("Due …", "Submitted …") pass
+ * `{ inline: true }` for sentence case: "Due yesterday, 23:59".
+ */
+export const formatSmartDate = (value, now = new Date(), { inline = false } = {}) => {
   const d = toDate(value)
   if (!d) return '—'
   const days = differenceInCalendarDays(now, d)
-  if (days === 0) return `Today, ${format(d, 'HH:mm')}`
-  if (days === 1) return `Yesterday, ${format(d, 'HH:mm')}`
-  if (days === -1) return `Tomorrow, ${format(d, 'HH:mm')}`
+  const word = (w) => (inline ? w.toLowerCase() : w)
+  if (days === 0) return `${word('Today')}, ${format(d, 'HH:mm')}`
+  if (days === 1) return `${word('Yesterday')}, ${format(d, 'HH:mm')}`
+  if (days === -1) return `${word('Tomorrow')}, ${format(d, 'HH:mm')}`
   return format(d, d.getFullYear() === now.getFullYear() ? 'd MMM, HH:mm' : 'd MMM yyyy')
 }
 

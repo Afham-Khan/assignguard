@@ -32,13 +32,12 @@ export function useNotifications({ page = 1, perPage = 25, unread = false } = {}
   })
 }
 
-/** The bell popover: newest few, fetched only while it is open. The API's smallest page is 10, so we slice. */
+/** The bell popover: the newest `limit` (the API accepts per_page 5–100 here), fetched only while it is open. */
 export function useLatestNotifications({ enabled, limit = 6 }) {
   const qc = useQueryClient()
   return useQuery({
     queryKey: notificationKeys.latest,
-    queryFn: ({ signal }) => fetchPage(qc, { per_page: 10 }, signal),
-    select: (res) => ({ ...res, data: res.data.slice(0, limit) }),
+    queryFn: ({ signal }) => fetchPage(qc, { per_page: limit }, signal),
     enabled,
     staleTime: 30_000,
   })

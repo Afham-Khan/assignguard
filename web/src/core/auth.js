@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
 import { apiRequest } from './http'
 import { ApiError } from './query'
 
@@ -85,11 +87,15 @@ export const useForgotPassword = () => useMutation({ mutationFn: authMutation('/
 export const useResetPassword = () => useMutation({ mutationFn: authMutation('/auth/reset-password') })
 
 /** POST /auth/logout, then forget every cached response (another account may sign in next). */
+/** Navigates to /login before clearing the session, so the auth guard never adds ?next= for an explicit sign-out. */
 export function useLogout() {
   const qc = useQueryClient()
+  const navigate = useNavigate()
   return useMutation({
     mutationFn: () => apiRequest({ url: '/auth/logout', method: 'POST', redirectOn401: false }),
     onSettled: () => {
+      navigate('/login', { replace: true })
+      toast.success('Signed out')
       qc.cancelQueries()
       qc.setQueryData(authKeys.me, null)
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' })

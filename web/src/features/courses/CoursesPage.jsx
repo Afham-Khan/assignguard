@@ -1,18 +1,15 @@
-import { Archive, BookOpen, ClipboardCheck, KeyRound, LayoutGrid, List, Plus, Users } from 'lucide-react'
+import { Archive, BookOpen, ChevronDown, ClipboardCheck, KeyRound, LayoutGrid, List, Plus, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { isStudent, isTeacher, useMe } from '@/core/auth'
 import { formatCount, formatDate } from '@/core/format'
 import { errorMessage } from '@/core/query'
-import { studentStatus } from '@/features/assignments/assignmentStatus'
-import { useStudentAssignments } from '@/features/assignments/hooks/useAssignments'
 import { PageContainer } from '@/shared/layout/PageContainer'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, FigureStrip, PageHeader, SegmentedControl, StatusPill, Stagger, StaggerItem, useTableState } from '@/shared/ui'
 import { CourseCardSkeleton, StudentCourseCard, TeacherCourseCard } from './components/CourseCards'
 import { CourseFormSheet } from './components/CourseFormSheet'
-import { termOptions } from './courseTerms'
 import { JoinCourseDialog } from './components/JoinCourseDialog'
-import { useCourses } from './hooks/useCourses'
+import { useCourses, useTermOptions } from './hooks/useCourses'
 
 export default function CoursesPage() {
   const { user } = useMe()
@@ -21,22 +18,17 @@ export default function CoursesPage() {
 
 /* ─────────────────────────── Student ─────────────────────────── */
 
+/** One request (archived=all, shared with My submissions' course filter), split into current and past. */
+const MY_COURSES = { per_page: 100, archived: 'all' }
+
 function StudentCourses() {
   const [joining, setJoining] = useState(false)
-  const { courses, assignments, isPending, error, refetch, isFetching } = useStudentAssignments()
-
-  const perCourse = useMemo(() => {
-    const map = new Map()
-    assignments.forEach((a) => {
-      const entry = map.get(a.course_id) ?? { next: null, open: 0 }
-      const todo = a.is_open && ['not_submitted'].includes(studentStatus(a).key)
-      if (a.is_open) entry.open += 1
-      if (todo && (!entry.next || (a.due_at ?? '') < (entry.next.due_at ?? ''))) entry.next = a
-      map.set(a.course_id, entry)
-    })
-    return map
-  }, [assignments])
-  const listLoading = isPending && !courses.length
+  const [showPast, setShowPast] = useState(false)
+  const { data, isPending, error, refetch, isFetching } = useCourses(MY_COURSES)
+  const all = data?.data ?? []
+  const courses = all.filter((c) => !c.is_archived)
+  const past = all.filter((c) => c.is_archived)
+  const listLoading = isPending && !all.length
 
   return (
     <PageContainer>
@@ -44,12 +36,14 @@ function StudentCourses() {
         title="Courses"
         subtitle="The courses you are enrolled in this term."
         actions={
-          <Button icon={KeyRound} onClick={() => setJoining(true)}>
-            Join a course
-          </Button>
+          !listLoading && !all.length && !error ? null : (
+            <Button icon={KeyRound} onClick={() => setJoining(true)}>
+              Join a course
+            </Button>
+          )
         }
       />
-      {error && !courses.length ? (
+      {error && !all.length ? (
         <Card>
           <ErrorState description={errorMessage(error)} onRetry={refetch} retrying={isFetching} />
         </Card>
@@ -59,7 +53,7 @@ function StudentCourses() {
             <CourseCardSkeleton key={i} />
           ))}
         </div>
-      ) : !courses.length ? (
+      ) : !courses.length && !past.length ? (
         <Card>
           <EmptyState
             icon={BookOpen}
@@ -73,16 +67,45 @@ function StudentCourses() {
           />
         </Card>
       ) : (
-        <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {courses.map((c) => {
-            const info = perCourse.get(c.id)
-            return (
-              <StaggerItem key={c.id} className="min-w-0">
-                <StudentCourseCard course={c} next={info?.next ?? null} openCount={info?.open ?? 0} nextLoading={!info && isPending} />
-              </StaggerItem>
-            )
-          })}
-        </Stagger>
+        <>
+          {courses.length ? (
+            <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {courses.map((c) => (
+                <StaggerItem key={c.id} className="min-w-0">
+                  <StudentCourseCard course={c} next={c.next_due ?? null} />
+                </StaggerItem>
+              ))}
+            </Stagger>
+          ) : (
+            <Card>
+              <EmptyState compact icon={BookOpen} tone="neutral" title="No current courses" description="Join a course with the code your teacher shares." />
+            </Card>
+          )}
+          {past.length ? (
+            <section className="mt-8" aria-label="Past courses">
+              <button
+                type="button"
+                onClick={() => setShowPast((v) => !v)}
+                aria-expanded={showPast}
+                aria-controls="past-courses"
+                className="inline-flex items-center gap-1.5 rounded-md py-1 font-display text-base font-semibold text-ink hover:text-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
+              >
+                <ChevronDown className={showPast ? 'size-4 transition-transform' : 'size-4 -rotate-90 transition-transform'} aria-hidden="true" />
+                Past courses
+                <span className="text-sm font-normal tabular-nums text-ink-subtle">{past.length}</span>
+              </button>
+              {showPast ? (
+                <div id="past-courses" className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {past.map((c) => (
+                    <div key={c.id} className="min-w-0">
+                      <StudentCourseCard course={c} next={null} />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+        </>
       )}
       <JoinCourseDialog open={joining} onOpenChange={setJoining} />
     </PageContainer>
@@ -128,7 +151,7 @@ function StaffCourses({ canCreate }) {
     }
   }
 
-  const terms = useMemo(() => termOptions((rows ?? []).map((r) => r.term)), [rows])
+  const terms = useTermOptions()
   const figures = useMemo(() => {
     const list = rows ?? []
     return [
@@ -155,7 +178,7 @@ function StaffCourses({ canCreate }) {
               {row.original.code}
             </Badge>
             <span className="min-w-0">
-              <span className="block truncate font-medium text-ink">{row.original.title}</span>
+              <span className="block max-w-[28rem] truncate font-medium text-ink" title={row.original.title}>{row.original.title}</span>
               <span className="block truncate text-xs text-ink-subtle">
                 <span className="font-mono sm:hidden">{row.original.code} · </span>
                 {row.original.teacher?.name}

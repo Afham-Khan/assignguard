@@ -1,5 +1,5 @@
 import { BookMarked, ClipboardCheck } from 'lucide-react'
-import { forwardRef, memo, useMemo } from 'react'
+import { Fragment, forwardRef, memo, useMemo } from 'react'
 import { Link } from 'react-router'
 import { formatCount, formatSmartDate } from '@/core/format'
 import { cn } from '@/shared/lib/cn'
@@ -30,20 +30,32 @@ const DocText = memo(function DocText({ segments, side, onlyMatches, focused, mo
           }
           return <span key={i}>{s.text}</span>
         }
+        // Line breaks stay outside the highlight, so blank lines between paragraphs do not show empty slivers.
+        const parts = s.text.split(/(\n+)/).filter(Boolean)
+        let firstMark = s.first
         return (
-          <mark
-            key={i}
-            id={s.first ? `${side}-p-${s.passage}` : undefined}
-            data-p={s.passage}
-            title={`Passage #${s.passage + 1}`}
-            className={cn(
-              'rounded-[3px] px-px text-ink ring-offset-1 ring-offset-surface transition-shadow duration-700 [box-decoration-break:clone] [-webkit-box-decoration-break:clone]',
-              highlightFor(s.passage),
-              focused === s.passage ? 'ring-2 ring-action duration-150' : 'ring-0',
-            )}
-          >
-            {s.text}
-          </mark>
+          <Fragment key={i}>
+            {parts.map((part, j) => {
+              if (part[0] === '\n') return <Fragment key={j}>{part}</Fragment>
+              const id = firstMark ? `${side}-p-${s.passage}` : undefined
+              firstMark = false
+              return (
+                <mark
+                  key={j}
+                  id={id}
+                  data-p={s.passage}
+                  title={`Passage #${s.passage + 1}`}
+                  className={cn(
+                    'rounded-[3px] px-px text-ink ring-offset-1 ring-offset-surface transition-shadow duration-700 [box-decoration-break:clone] [-webkit-box-decoration-break:clone]',
+                    highlightFor(s.passage),
+                    focused === s.passage ? 'ring-2 ring-action duration-150' : 'ring-0',
+                  )}
+                >
+                  {part}
+                </mark>
+              )
+            })}
+          </Fragment>
         )
       })}
     </div>

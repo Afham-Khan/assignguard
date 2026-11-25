@@ -1,11 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Clock, Download, Flag, Inbox, PenLine, Receipt, ScanSearch } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { formatRelative, formatScore, formatSmartDate } from '@/core/format'
 import { errorMessage } from '@/core/query'
-import { similarityApi, similarityKeys } from '@/features/similarity/hooks/useSimilarity'
 import { ReceiptSheet } from '@/features/submissions/components/ReceiptSheet'
 import { downloadVersion } from '@/features/submissions/hooks/useSubmissions'
 import { Avatar, Badge, DataTable, ScoreBadge, Spinner, StatusPill, Tooltip, useTableState } from '@/shared/ui'
@@ -16,6 +14,7 @@ const STATUS_OPTIONS = [
   { value: 'graded', label: 'Graded', hint: 'Not released yet' },
   { value: 'returned', label: 'Released', hint: 'Students can see the grade' },
   { value: 'missing', label: 'Missing', hint: 'No submission' },
+  { value: 'not_required', label: 'Not required', hint: 'Joined after it closed' },
 ]
 
 export const ROSTER_STATUS = {
@@ -23,14 +22,22 @@ export const ROSTER_STATUS = {
   graded: { label: 'Graded', tone: 'action' },
   returned: { label: 'Released', tone: 'success' },
   missing: { label: 'Missing', tone: 'danger' },
+  not_required: { label: 'Not required', tone: 'neutral', tip: 'Joined after this closed' },
 }
 
 export function RosterStatus({ status, size = 'sm' }) {
   const s = ROSTER_STATUS[status] ?? ROSTER_STATUS.submitted
-  return (
+  const pill = (
     <StatusPill tone={s.tone} size={size}>
       {s.label}
     </StatusPill>
+  )
+  return s.tip ? (
+    <Tooltip content={s.tip}>
+      <span className="inline-flex">{pill}</span>
+    </Tooltip>
+  ) : (
+    pill
   )
 }
 
@@ -74,18 +81,12 @@ function ScoreCell({ submission, max }) {
 /** Teacher: the whole roster for one assignment (missing students included), server paged, state in the URL. */
 export function SubmissionsTab({ assignment: a }) {
   const navigate = useNavigate()
-  const qc = useQueryClient()
   const [receipt, setReceipt] = useState(null)
   const t = useTableState({ filters: ['status', 'flagged', 'late'], defaultSort: { id: 'name', desc: false } })
-  // The roster endpoint takes one status and boolean flags (not arrays).
+  // status goes as status[]; flagged / late are yes-only flags.
   const params = useMemo(
     () => ({
-      page: t.params.page,
-      per_page: t.params.per_page,
-      search: t.params.search,
-      sort: t.params.sort,
-      direction: t.params.direction,
-      status: t.filters.status?.[0],
+      ...t.params,
       flagged: t.filters.flagged?.[0] === '1' ? 1 : undefined,
       late: t.filters.late?.[0] === '1' ? 1 : undefined,
     }),
@@ -94,19 +95,6 @@ export function SubmissionsTab({ assignment: a }) {
   const q = useRoster(a.id, params)
   const threshold = a.similarity_threshold ?? 40
   const max = a.max_points
-
-  const openCompare = async (row) => {
-    const sid = row.student.student_no || row.student.name
-    const params2 = { search: sid, per_page: 10 }
-    try {
-      const res = await qc.fetchQuery({ queryKey: similarityKeys.pairs(a.id, params2), queryFn: ({ signal }) => similarityApi.pairs(a.id, params2, signal) })
-      const top = (res.data ?? []).find((m) => m.submission_a?.id === row.submission.id || m.submission_b?.id === row.submission.id)
-      if (top) navigate(`/similarity/${top.id}`)
-      else toast('No matched pair found for this student.')
-    } catch (e) {
-      toast.error(errorMessage(e))
-    }
-  }
 
   const columns = useMemo(
     () => [
@@ -223,7 +211,7 @@ export function SubmissionsTab({ assignment: a }) {
         },
       },
       { label: 'View receipt', icon: Receipt, disabled: !s.current_version, onSelect: () => setReceipt(s.current_version?.id) },
-      { label: 'Compare top match', icon: ScanSearch, disabled: !s.similarity?.flagged, separated: true, onSelect: () => openCompare(r) },
+      { label: 'Compare top match', icon: ScanSearch, disabled: !r.top_match_id, separated: true, onSelect: () => navigate(`/similarity/${r.top_match_id}`) },
     ]
   }
 
@@ -274,7 +262,7 @@ export function SubmissionsTab({ assignment: a }) {
         refreshing={q.isFetching}
         search={{ value: t.search, onChange: t.setSearch, placeholder: 'Search name or student no.' }}
         filters={[
-          { id: 'status', label: 'Status', options: STATUS_OPTIONS, value: t.filters.status?.[0] ?? '', onChange: (v) => t.setFilter('status', v) },
+          { id: 'status', label: 'Status', options: STATUS_OPTIONS, value: t.filters.status ?? [], onChange: (v) => t.setFilter('status', v), multiple: true },
           { id: 'flagged', label: 'Flagged', icon: Flag, options: [{ value: '1', label: 'Flagged only' }], value: t.filters.flagged?.[0] ?? '', onChange: (v) => t.setFilter('flagged', v) },
           { id: 'late', label: 'Late', icon: Clock, options: [{ value: '1', label: 'Late only' }], value: t.filters.late?.[0] ?? '', onChange: (v) => t.setFilter('late', v) },
         ]}

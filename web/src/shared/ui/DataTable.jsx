@@ -29,7 +29,7 @@ import { Skeleton } from './Skeleton'
  *     onRowClick={(row) => navigate(…)} />
  *
  * `canClickRow(row)` limits `onRowClick` to some rows (others render as plain rows).
- * Column meta: { align: 'end', className, hideBelow: 'md'|'lg'|'xl', label, exportValue(row), defaultHidden, hideInCard }.
+ * Column meta: { align: 'end', className, hideBelow: 'md'|'lg'|'xl'|'2xl', label, exportValue(row), defaultHidden, hideInCard }.
  * Phones (< 640px) get cards built from the columns (first column = title); pass `mobileCard(row)` to draw your own.
  * `pagination="client"` pages loaded rows; `search={true}` filters loaded rows.
  */
@@ -43,7 +43,7 @@ const readPrefs = (key) => {
   }
 }
 
-const HIDE = { md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell' }
+const HIDE = { md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell', '2xl': 'hidden 2xl:table-cell' }
 
 const columnLabel = (col) => {
   const meta = col.columnDef.meta

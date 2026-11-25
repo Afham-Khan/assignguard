@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ListChecks, Lock, Plus, Sparkles, Trash2 } from 'lu
 import { useState } from 'react'
 import { useFieldArray, useWatch } from 'react-hook-form'
 import { formatScore } from '@/core/format'
-import { AiFallbackNote, AiSourceBadge } from '@/features/ai/AiSource'
+import { AiExpectedBadge, AiFallbackNote, AiSourceBadge } from '@/features/ai/AiSource'
 import { Alert, Button, EmptyState, IconButton, Input, NumberStepper, SheetActions, SideSheet, Skeleton, Tooltip } from '@/shared/ui'
 import { teacherAssignmentApi } from '../hooks/useTeacherAssignment'
 import { EditorSection } from './Sections'
@@ -119,7 +119,12 @@ export function RubricSection({ form, assignmentId, locked }) {
       icon={ListChecks}
       title="Rubric"
       description={fields.length ? `${fields.length} ${fields.length === 1 ? 'criterion' : 'criteria'} · ${formatScore(total)} points in total` : 'Criteria make grading consistent. Without one you grade with a single score.'}
-      actions={assignmentId || locked ? suggestButton : <Tooltip content="Save the draft first: suggestions use the saved brief">{<span tabIndex={0}>{suggestButton}</span>}</Tooltip>}
+      actions={
+        <span className="inline-flex items-center gap-2">
+          {locked ? null : <AiExpectedBadge />}
+          {assignmentId || locked ? suggestButton : <Tooltip content="Save the draft first: suggestions use the saved brief">{<span tabIndex={0}>{suggestButton}</span>}</Tooltip>}
+        </span>
+      }
     >
       {locked ? (
         <Alert tone="neutral" icon={Lock} title="Rubric locked">
@@ -139,7 +144,7 @@ export function RubricSection({ form, assignmentId, locked }) {
             hint="Without a rubric you grade with one score out of this."
             error={e.max_points?.message}
             disabled={locked}
-            containerClassName="max-w-[200px]"
+            className="max-w-[200px]"
             {...register('max_points', { valueAsNumber: true })}
           />
           {!locked ? (

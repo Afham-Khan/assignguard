@@ -114,12 +114,18 @@ function Workspace({ submission: s }) {
         badge={<RosterStatus status={s.status} size="md" />}
         meta={
           <>
-            {s.student?.student_no ? <span className="font-mono">{s.student.student_no}</span> : null}
+            {s.student?.student_no ? (
+              <>
+                <span className="font-mono">{s.student.student_no}</span>
+                <span aria-hidden="true">·</span>
+              </>
+            ) : null}
             <span>
               {a.course?.code} · {a.title}
             </span>
+            <span aria-hidden="true">·</span>
             <Tooltip content={formatShortDateTime(s.last_submitted_at)}>
-              <span>Submitted {formatSmartDate(s.last_submitted_at)}</span>
+              <span>Submitted {formatSmartDate(s.last_submitted_at, undefined, { inline: true })}</span>
             </Tooltip>
             {s.is_late ? (
               <StatusPill tone="warning" size="sm" dot={false}>

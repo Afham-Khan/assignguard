@@ -30,7 +30,7 @@ export function StaffAssignmentsTab({ courseId, canManage }) {
         header: 'Assignment',
         cell: ({ row }) => (
           <span className="block min-w-0">
-            <span className="block truncate font-medium text-ink">{row.original.title}</span>
+            <span className="block max-w-[28rem] truncate font-medium text-ink" title={row.original.title}>{row.original.title}</span>
             <span className="block truncate text-xs text-ink-subtle md:hidden">Due {formatShortDateTime(row.original.due_at)}</span>
           </span>
         ),

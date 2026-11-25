@@ -18,7 +18,7 @@ export function StudentAssignmentRow({ assignment: a, showCourse, className, sty
       >
         <IconTile icon={a.kind === 'code' ? FileCode2 : FileText} tone={status.key === 'missing' ? 'danger' : status.key === 'graded' ? 'success' : 'neutral'} size="sm" className="max-[400px]:hidden" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-ink">{a.title}</p>
+          <p className="truncate text-sm font-medium text-ink" title={a.title}>{a.title}</p>
           <p className="mt-0.5 truncate text-13 text-ink-subtle">
             {showCourse && a.course ? <span className="font-mono">{a.course.code} · </span> : null}
             Due {formatShortDateTime(a.due_at)} · {formatScore(a.max_points)} pts

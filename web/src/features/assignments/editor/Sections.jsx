@@ -1,6 +1,7 @@
 import { Code2, Eye, FileText, Lock, PenLine } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useWatch } from 'react-hook-form'
+import { useAppConfig } from '@/core/appConfig'
 import { formatPercent, formatShortDateTime, toDate } from '@/core/format'
 import { cn } from '@/shared/lib/cn'
 import { Card, CardBody, CardHeader, DateTimePicker, Field, Input, Markdown, NumberStepper, SegmentedControl, Switch, Textarea } from '@/shared/ui'
@@ -109,13 +110,27 @@ function PolicySummary({ control }) {
   )
 }
 
+/** When this browser's timezone differs from the server's display timezone (emails, notifications), say so. */
+function useTimezoneNote() {
+  const tz = useAppConfig().config?.display_timezone
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone
+  if (!tz || !local || tz === local) return null
+  return `Times are in your timezone (${local}); emails show ${tz}.`
+}
+
 export function ScheduleSection({ form, icon }) {
   const { control, register, formState } = form
   const e = formState.errors
   const lateUntil = useWatch({ control, name: 'late_until' })
   const dueAt = useWatch({ control, name: 'due_at' })
+  const tzNote = useTimezoneNote()
   return (
-    <EditorSection id="schedule" icon={icon} title="Schedule" description="When students can see it, when it is due and how late work is treated.">
+    <EditorSection
+      id="schedule"
+      icon={icon}
+      title="Schedule"
+      description={`When students can see it, when it is due and how late work is treated.${tzNote ? ` ${tzNote}` : ''}`}
+    >
       <div className="grid gap-4 sm:grid-cols-2">
         <Controller
           control={control}
@@ -167,6 +182,7 @@ export function ScheduleSection({ form, icon }) {
 export function RulesSection({ form, icon, locked }) {
   const { control, register, formState } = form
   const e = formState.errors
+  const siteMax = Number(useAppConfig().config?.max_upload_mb) || 50
   return (
     <EditorSection id="rules" icon={icon} title="Submission rules" description="Which files students may upload, how big, and how many times.">
       <Controller
@@ -215,9 +231,9 @@ export function RulesSection({ form, icon, locked }) {
           type="number"
           inputMode="numeric"
           min={1}
-          max={50}
+          max={siteMax}
           error={e.max_file_mb?.message}
-          hint="Per upload. The site limit may be lower."
+          hint={`Per upload. The site limit is ${siteMax} MB.`}
           trailing={<span className="pr-2.5 text-13 text-ink-subtle">MB</span>}
           {...register('max_file_mb', { valueAsNumber: true })}
         />

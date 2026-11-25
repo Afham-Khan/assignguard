@@ -24,8 +24,8 @@ export default function AdminUsersPage() {
   const [adding, setAdding] = useState(false)
   const [importing, setImporting] = useState(false)
 
-  // The API takes one role and one status (not arrays), so the chips are single-choice.
-  const params = useMemo(() => ({ ...t.params, role: t.filters.role[0], active: t.filters.active[0] }), [t.params, t.filters])
+  // role goes as role[] (multi); active is a single 1/0.
+  const params = useMemo(() => ({ ...t.params, active: t.filters.active[0] }), [t.params, t.filters])
   const q = useAdminUsers(params)
 
   const openId = sp.get('user')
@@ -135,7 +135,7 @@ export default function AdminUsersPage() {
         refreshing={q.isFetching}
         search={{ value: t.search, onChange: t.setSearch, placeholder: 'Search name, email or student no.' }}
         filters={[
-          { id: 'role', label: 'Role', icon: ShieldCheck, options: ROLE_OPTIONS, value: t.filters.role[0] ?? '', onChange: (v) => t.setFilter('role', v) },
+          { id: 'role', label: 'Role', icon: ShieldCheck, options: ROLE_OPTIONS, value: t.filters.role, onChange: (v) => t.setFilter('role', v), multiple: true },
           { id: 'active', label: 'Status', icon: CircleDot, options: STATUS_OPTIONS, value: t.filters.active[0] ?? '', onChange: (v) => t.setFilter('active', v) },
         ]}
         onClearFilters={t.reset}

@@ -125,7 +125,7 @@ export function ReferencesTab({ courseId, canManage }) {
         id: 'scope',
         header: 'Checked against',
         accessorFn: (r) => r.assignment?.title ?? 'Whole course',
-        cell: ({ row }) => (row.original.assignment ? <span className="text-ink">{row.original.assignment.title}</span> : <Badge>Whole course</Badge>),
+        cell: ({ row }) => (row.original.assignment ? <span className="block max-w-[22rem] truncate text-ink" title={row.original.assignment.title}>{row.original.assignment.title}</span> : <Badge>Whole course</Badge>),
       },
       {
         accessorKey: 'status',

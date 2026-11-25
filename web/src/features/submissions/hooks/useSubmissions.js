@@ -1,13 +1,32 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, apiQuery } from '@/core/query'
 import { uploadRequest } from '@/core/upload'
 import { assignmentKeys } from '@/features/assignments/hooks/useAssignments'
+import { courseKeys } from '@/features/courses/hooks/useCourses'
 import { dashboardKeys } from '@/features/dashboard/hooks/useDashboard'
 import { downloadFile } from '@/shared/lib/download'
 
 export const submissionKeys = {
   mine: (assignmentId) => ['submissions', 'mine', String(assignmentId)],
   receipt: (versionId) => ['submissions', 'receipt', String(versionId)],
+  myLists: () => ['submissions', 'me'],
+  myList: (params) => ['submissions', 'me', params],
+  myGrades: ['me', 'grades'],
+}
+
+/** GET /me/submissions — the student's rows across every enrolled course (server paged, filtered, sorted). */
+export function useMySubmissions(params, options = {}) {
+  return useQuery({
+    queryKey: submissionKeys.myList(params),
+    queryFn: ({ signal }) => apiQuery({ url: '/me/submissions', params, signal }, { withMeta: true }),
+    placeholderData: keepPreviousData,
+    ...options,
+  })
+}
+
+/** GET /me/grades → [{ course{…, is_archived}, assignments[{ status, final_score, … }], total{ earned, possible, percent } }] */
+export function useMyGrades(options = {}) {
+  return useQuery({ queryKey: submissionKeys.myGrades, queryFn: ({ signal }) => apiQuery({ url: '/me/grades', signal }), ...options })
 }
 
 /** GET /assignments/{id}/my-submission → { submission|null, attempts_used, attempts_left, can_submit, blocked_reason } */
@@ -48,6 +67,9 @@ export function useSubmit(assignmentId, courseId) {
       qc.invalidateQueries({ queryKey: assignmentKeys.detail(assignmentId) })
       if (courseId) qc.invalidateQueries({ queryKey: ['assignments', 'course', String(courseId)] })
       qc.invalidateQueries({ queryKey: dashboardKeys.me })
+      qc.invalidateQueries({ queryKey: submissionKeys.myLists() })
+      qc.invalidateQueries({ queryKey: submissionKeys.myGrades, exact: true })
+      qc.invalidateQueries({ queryKey: courseKeys.lists() })
     },
   })
 }

@@ -2,7 +2,7 @@ import { Eye, MessageSquarePlus, PenLine, Save, Send, Sparkles, X } from 'lucide
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
 import { formatPercent, formatScore } from '@/core/format'
-import { AiFallbackNote, AiSourceBadge } from '@/features/ai/AiSource'
+import { AiExpectedBadge, AiFallbackNote, AiSourceBadge } from '@/features/ai/AiSource'
 import { cn } from '@/shared/lib/cn'
 import { Alert, Button, Card, CardBody, CardHeader, Input, Kbd, Markdown, SegmentedControl, Textarea } from '@/shared/ui'
 import { useFeedbackDraft } from '../hooks/useGrading'
@@ -222,9 +222,12 @@ export function GradingPanel({ submission: s, assignment: a, state, setState, er
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-13 text-ink-subtle">{state.source !== 'manual' ? `Started from a ${state.source === 'gemini' ? 'Gemini' : 'template'} draft.` : 'AI uses the scores entered so far.'}</p>
-              <Button size="sm" variant="soft" icon={Sparkles} loading={draft.isPending} onClick={askDraft}>
-                Draft feedback with AI
-              </Button>
+              <span className="inline-flex items-center gap-2">
+                <AiExpectedBadge />
+                <Button size="sm" variant="soft" icon={Sparkles} loading={draft.isPending} onClick={askDraft}>
+                  Draft feedback with AI
+                </Button>
+              </span>
             </div>
           )}
         </CardBody>

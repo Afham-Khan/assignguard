@@ -74,7 +74,7 @@ export function OverviewTab({ assignment: a, stats }) {
             value: s?.on_time ?? 0,
             icon: Clock,
             tone: 'info',
-            hint: `${s?.late ?? 0} late · ${s?.missing ?? 0} missing`,
+            hint: `${s?.late ?? 0} late · ${s?.missing ?? 0} missing${s?.not_required ? ` · ${s.not_required} not required` : ''}`,
           },
           { label: 'Graded', value: graded, icon: ClipboardCheck, tone: 'action', hint: `${s?.released ?? 0} released to students` },
           {

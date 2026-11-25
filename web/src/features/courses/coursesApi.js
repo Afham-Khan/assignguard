@@ -4,6 +4,7 @@ import { uploadRequest } from '@/core/upload'
 /** Courses, enrolment, announcements, gradebook and reference documents (ARCHITECTURE §7 "Courses"). */
 export const coursesApi = {
   list: (params, signal) => apiQuery({ url: '/courses', params, signal }, { withMeta: true }),
+  terms: (signal) => apiQuery({ url: '/courses/terms', signal }),
   get: (id, signal) => apiQuery({ url: `/courses/${id}`, signal }),
   create: (body) => apiMutate({ url: '/courses', method: 'POST', body }),
   update: (id, body) => apiMutate({ url: `/courses/${id}`, method: 'PUT', body }),

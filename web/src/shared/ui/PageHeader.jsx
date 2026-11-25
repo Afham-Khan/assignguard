@@ -30,8 +30,8 @@ export function PageHeader({ title, subtitle, actions, back, icon, iconTone = 'a
               <ArrowLeft className="size-4" aria-hidden="true" /> Back
             </button>
           ) : (
-            <Link to={back.to} className={backClass}>
-              <ArrowLeft className="size-4" aria-hidden="true" /> {back.label ?? 'Back'}
+            <Link to={back.to} className={cn(backClass, 'max-w-full')} title={typeof back.label === 'string' ? back.label : undefined}>
+              <ArrowLeft className="size-4 shrink-0" aria-hidden="true" /> <span className="truncate">{back.label ?? 'Back'}</span>
             </Link>
           )}
         </div>

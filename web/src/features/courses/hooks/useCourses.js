@@ -1,4 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { coursesApi } from '../coursesApi'
 import { dashboardKeys } from '@/features/dashboard/hooks/useDashboard'
 
@@ -6,6 +7,7 @@ import { dashboardKeys } from '@/features/dashboard/hooks/useDashboard'
 export const courseKeys = {
   all: ['courses'],
   lists: () => ['courses', 'list'],
+  terms: ['courses', 'terms'],
   list: (params) => ['courses', 'list', params],
   detail: (id) => ['courses', 'detail', String(id)],
   students: (id) => ['courses', 'detail', String(id), 'students'],
@@ -27,6 +29,17 @@ export function useCourses(params, options = {}) {
   })
 }
 
+/** GET /courses/terms → distinct terms visible to the caller, newest first (filter options). */
+export function useCourseTerms(options = {}) {
+  return useQuery({ queryKey: courseKeys.terms, queryFn: ({ signal }) => coursesApi.terms(signal), staleTime: 5 * 60_000, ...options })
+}
+
+/** Term filter options from GET /courses/terms. */
+export function useTermOptions() {
+  const q = useCourseTerms()
+  return useMemo(() => (q.data ?? []).map((t) => ({ value: t, label: t })), [q.data])
+}
+
 export function useCourse(id, options = {}) {
   return useQuery({ queryKey: courseKeys.detail(id), queryFn: ({ signal }) => coursesApi.get(id, signal), enabled: Boolean(id), ...options })
 }
@@ -39,6 +52,7 @@ const useCourseWrite = (mutationFn) => {
     onSuccess: (course) => {
       if (course?.id) qc.setQueryData(courseKeys.detail(course.id), (old) => ({ ...old, ...course }))
       qc.invalidateQueries({ queryKey: courseKeys.lists() })
+      qc.invalidateQueries({ queryKey: courseKeys.terms, exact: true })
     },
   })
 }

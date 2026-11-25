@@ -12,8 +12,8 @@ import { useAdminOverview } from './hooks/useAdmin'
 
 const STATUS_BARS = [
   { key: 'published', label: 'Published', hint: 'Open to students', bar: 'bg-success' },
-  { key: 'draft', label: 'Draft', hint: 'Only teachers see these', bar: 'bg-ink-subtle' },
-  { key: 'closed', label: 'Closed', hint: 'No longer accepting work', bar: 'bg-info' },
+  { key: 'draft', label: 'Draft', hint: 'Only teachers see these', bar: 'bg-line-strong' },
+  { key: 'closed', label: 'Closed', hint: 'No longer accepting work', bar: 'bg-ink-subtle' },
 ]
 
 function AssignmentsByStatus({ counts, loading }) {
@@ -66,7 +66,7 @@ const HEALTH = [
     label: 'Jobs waiting',
     hint: 'Emails, notifications and similarity checks in the queue',
     tone: 'warning',
-    guide: 'If this number does not go down within a minute, the queue worker is not running. Start it on the server:',
+    guide: 'Jobs have waited more than two minutes, so the queue worker is not running. Start it on the server:',
     command: 'php artisan queue:work',
   },
   {
@@ -86,10 +86,17 @@ const HEALTH = [
   },
 ]
 
+const waited = (s) => (s < 60 ? `${s} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`)
+
+/** Waiting work is only a problem once the queue is stale (oldest job > 120 s, per the API); failures always are. */
 function SystemHealth({ queue, loading, updatedAt, onRefresh, refreshing }) {
   const now = useNow(30_000)
-  const issues = HEALTH.filter((h) => (queue?.[h.key] ?? 0) > 0)
+  const stale = Boolean(queue?.stale)
+  const isIssue = (h) => (queue?.[h.key] ?? 0) > 0 && (h.key === 'failed_jobs' || stale)
+  const issues = HEALTH.filter(isIssue)
   const failing = (queue?.failed_jobs ?? 0) > 0
+  const busy = HEALTH.some((h) => (queue?.[h.key] ?? 0) > 0)
+  const oldest = queue?.oldest_waiting_seconds
   return (
     <Card className="flex h-full flex-col">
       <CardHeader
@@ -103,8 +110,10 @@ function SystemHealth({ queue, loading, updatedAt, onRefresh, refreshing }) {
         ) : (
           <>
             <div className="flex items-center gap-3">
-              <IconTile icon={issues.length ? (failing ? ShieldAlert : Activity) : CheckCircle2} tone={issues.length ? (failing ? 'danger' : 'warning') : 'success'} size="sm" />
-              <p className="text-sm font-medium text-ink">{issues.length ? (failing ? 'Some background jobs failed' : 'Background work is queued') : 'All clear — nothing waiting'}</p>
+              <IconTile icon={issues.length ? (failing ? ShieldAlert : Activity) : busy ? Activity : CheckCircle2} tone={issues.length ? (failing ? 'danger' : 'warning') : busy ? 'info' : 'success'} size="sm" />
+              <p className="text-sm font-medium text-ink">
+                {failing ? 'Some background jobs failed' : stale ? 'The queue worker is not running' : busy ? 'Background work in progress' : 'All clear — nothing waiting'}
+              </p>
             </div>
             <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
               {HEALTH.map((h) => {
@@ -113,9 +122,12 @@ function SystemHealth({ queue, loading, updatedAt, onRefresh, refreshing }) {
                   <li key={h.key} className="flex items-center gap-3 px-3.5 py-2.5">
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm text-ink">{h.label}</span>
-                      <span className="block text-xs text-ink-subtle">{h.hint}</span>
+                      <span className="block text-xs text-ink-subtle">
+                        {h.hint}
+                        {h.key === 'waiting_jobs' && n > 0 && oldest !== null && oldest !== undefined ? ` · oldest ${waited(oldest)}` : ''}
+                      </span>
                     </span>
-                    <StatusPill tone={n > 0 ? h.tone : 'success'} size="sm">
+                    <StatusPill tone={n > 0 ? (isIssue(h) ? h.tone : 'info') : 'success'} size="sm">
                       {formatCount(n)}
                     </StatusPill>
                   </li>
@@ -199,7 +211,7 @@ export default function AdminOverviewPage() {
             decimals: 1,
             unit: '%',
             icon: Percent,
-            hint: sim?.average_score === null ? 'Nothing checked yet' : 'Across checked submissions',
+            hint: sim?.average_score === null ? 'Nothing checked yet' : 'Across checked work',
           },
         ]}
       />

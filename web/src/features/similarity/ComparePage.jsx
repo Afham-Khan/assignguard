@@ -169,9 +169,8 @@ export default function ComparePage() {
           m ? (
             <>
               <span>
-                {m.assignment.course?.code} · {m.assignment.title}
+                {m.assignment.course?.code} · {m.assignment.title} · Flag threshold {threshold}%
               </span>
-              <span>Flag threshold {threshold}%</span>
             </>
           ) : (
             <Skeleton className="h-4 w-48" />

@@ -32,7 +32,7 @@ export default function ReviewQueuePage() {
         meta: { hideBelow: 'md', exportValue: (m) => m.assignment?.title },
         cell: ({ row }) => (
           <span className="block min-w-0 max-w-[260px]">
-            <span className="block truncate text-ink">{row.original.assignment?.title}</span>
+            <span className="block max-w-[22rem] truncate text-ink" title={row.original.assignment?.title}>{row.original.assignment?.title}</span>
             <span className="block text-xs text-ink-subtle">
               {row.original.assignment?.course?.code} · flag at {row.original.assignment?.similarity_threshold}%
             </span>
