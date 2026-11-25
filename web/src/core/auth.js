@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { apiRequest } from './http'
 import { ApiError } from './query'
@@ -60,6 +59,7 @@ export function useLogin() {
   return useMutation({
     mutationFn: authMutation('/auth/login'),
     onSuccess: async (res) => {
+      signedOut = false
       const me = normaliseMe(res.data)
       if (me) qc.setQueryData(authKeys.me, me)
       else await qc.fetchQuery({ queryKey: authKeys.me, queryFn: fetchMe })
@@ -73,6 +73,7 @@ export function useRegister() {
   return useMutation({
     mutationFn: authMutation('/auth/register'),
     onSuccess: async (res) => {
+      signedOut = false
       const me = normaliseMe(res.data)
       if (me) qc.setQueryData(authKeys.me, me)
       else await qc.fetchQuery({ queryKey: authKeys.me, queryFn: fetchMe })
@@ -87,14 +88,16 @@ export const useForgotPassword = () => useMutation({ mutationFn: authMutation('/
 export const useResetPassword = () => useMutation({ mutationFn: authMutation('/auth/reset-password') })
 
 /** POST /auth/logout, then forget every cached response (another account may sign in next). */
-/** Navigates to /login before clearing the session, so the auth guard never adds ?next= for an explicit sign-out. */
+/** Set during an explicit sign-out so the auth guard sends people to a clean /login (no ?next= of the previous user's page). */
+let signedOut = false
+export const wasSignedOut = () => signedOut
+
 export function useLogout() {
   const qc = useQueryClient()
-  const navigate = useNavigate()
   return useMutation({
     mutationFn: () => apiRequest({ url: '/auth/logout', method: 'POST', redirectOn401: false }),
     onSettled: () => {
-      navigate('/login', { replace: true })
+      signedOut = true
       toast.success('Signed out')
       qc.cancelQueries()
       qc.setQueryData(authKeys.me, null)

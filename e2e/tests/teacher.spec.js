@@ -71,7 +71,9 @@ test('grading workspace shows the rubric and previews the score without saving',
     const scores = [25, 25, 20, 10]
     for (const [i, c] of criteria.entries()) await page.getByRole('spinbutton', { name: c }).fill(String(scores[i]))
     await expect(page.getByText('4 of 4 criteria scored')).toBeVisible()
-    await expect(page.getByRole('definition').filter({ hasText: /^80 \/ 100$/ })).toBeVisible()
+    // Raw is the rubric sum; Final applies the late penalty when the submission was late (seeded A2 versions can be).
+    await expect(page.getByRole('definition').filter({ hasText: /^80$/ })).toBeVisible()
+    await expect(page.getByRole('definition').filter({ hasText: /^\d+(\.\d+)? \/ 100$/ })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
   }
 })

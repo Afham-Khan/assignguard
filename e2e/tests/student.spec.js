@@ -3,8 +3,8 @@ import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import { authFile } from './helpers'
 
-// Chromium uploads as student01, WebKit as student02, so parallel runs never compete for the same attempts.
-test.use({ storageState: ({ browserName }, use) => use(authFile(browserName === 'webkit' ? 'student2' : 'student')) })
+// Chromium uploads as student28, WebKit as student29: no seeded work, so the demo data is never overwritten.
+test.use({ storageState: ({ browserName }, use) => use(authFile(browserName === 'webkit' ? 'uploader2' : 'uploader')) })
 
 const RECEIPT = /^AG-[A-Z0-9]{4}-[A-Z0-9]{4}$/
 
@@ -31,7 +31,11 @@ test('student submits to an open SE-312 assignment and the receipt verifies publ
   // Open assignments come first (Upcoming, then Past due with a late window); closed ones show no upload button.
   const main = page.getByRole('main')
   await expect(main.getByRole('listitem').getByRole('link').first()).toBeVisible()
-  const candidates = await main.getByRole('listitem').getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href')))
+  // A2 holds the seeded similarity showcase; never add versions to it.
+  const candidates = await main
+    .getByRole('listitem')
+    .getByRole('link')
+    .evaluateAll((links) => links.filter((a) => !a.textContent.trim().startsWith('A2:')).map((a) => a.getAttribute('href')))
   expect(candidates.length, 'SE-312 should list assignments').toBeGreaterThan(0)
 
   let chooser = null

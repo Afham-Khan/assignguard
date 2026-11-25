@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router'
-import { hasRole, homeFor, safeNext, useMe } from '@/core/auth'
+import { wasSignedOut, hasRole, homeFor, safeNext, useMe } from '@/core/auth'
 import { AccessDenied, BootScreen, OfflineScreen } from '@/shared/layout/StatusScreens'
 
 /** Signed-in routes. No session → /login?next=<here>. Session check failing (API down) → retry screen. */
@@ -9,6 +9,7 @@ export function RequireAuth({ children }) {
   if (isPending) return <BootScreen />
   if (isError && !user) return <OfflineScreen onRetry={() => refetch()} retrying={isFetching} message={error?.status >= 500 ? undefined : error?.message} />
   if (!user) {
+    if (wasSignedOut()) return <Navigate to="/login" replace />
     const next = `${location.pathname}${location.search}`
     return <Navigate to={`/login${next && next !== '/' ? `?next=${encodeURIComponent(next)}` : ''}`} replace />
   }
