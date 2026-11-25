@@ -49,7 +49,7 @@ Git: `main` (release) ← `staging` (integration) ← `feature/backend` (all API
   - Success: `{ "success": true, "message": "Assignment created.", "data": {...} }`
   - Paginated: `{ "success": true, "message": "", "data": [...], "meta": { "current_page", "per_page", "total", "last_page" } }`
   - Error: `{ "success": false, "message": "Human sentence.", "code": "validation", "errors": { "field": ["msg"] } }`
-- Error codes: 400 `bad-request`, 401 `not-signed-in`, 403 `forbidden`, 404 `not-found`, 409 `conflict`, 419 `csrf-mismatch`, 422 `validation` (Form Request) or a business code (e.g. `deadline-passed`, `attempts-exhausted`, `file-type-not-allowed`), 429 `rate-limited`, 500 `server-error` (never leaks SQL or stack traces outside `APP_DEBUG`).
+- Error codes: 400 `bad-request`, 401 `not-signed-in`, 403 `forbidden`, 404 `not-found`, 409 `conflict`, 419 `csrf-mismatch`, 422 `validation` (Form Request) or a business code (e.g. `deadline-passed`, `attempts-exhausted`, `file-type-not-allowed`), 429 `rate-limited`, 403 `account-disabled` (deactivated user), 500 `server-error` (never leaks SQL or stack traces outside `APP_DEBUG`).
 - Lists accept `?page&per_page(10|25|50|100)&search&sort&direction(asc|desc)` plus resource filters. Default `per_page` 25.
 - Timestamps ISO-8601 UTC. IDs are integers. Scores are decimals with 2 places (`numeric(6,2)`); percentages 0–100 with 1 place.
 - Every write that matters goes to `audit_logs` via `App\Services\AuditLogger`.
@@ -60,14 +60,14 @@ Git: `main` (release) ← `staging` (integration) ← `feature/backend` (all API
 
 ```
 app/
-  Enums/            Role, AssignmentStatus, SubmissionStatus, SimilarityStatus, MatchReview, DocumentSource
+  Enums/            Role, AssignmentStatus, AssignmentKind, SubmissionStatus, SimilarityStatus, MatchReview, DocumentSource, DocumentStatus, FeedbackSource
   Http/Controllers/Api/V1/<Area>/XController.php   thin: authorize → service → resource
   Http/Requests/<Area>/                            Form Requests (validation + messages)
   Http/Resources/                                  API Resources (shape of every response)
   Http/Middleware/EnsureRole.php, EnsureActive.php
   Models/           Eloquent models, casts, relationships, scopes
   Policies/
-  Services/         AuthService, CourseService, AssignmentService, SubmissionService, GradingService,
+  Services/         AuthService, AccountService (profile, password, sessions), DashboardService, CourseService, AssignmentService, SubmissionService, GradingService,
                     ReceiptService, AuditLogger, ReportService, SettingsService
   Services/Similarity/  TextNormalizer, Winnowing (fingerprints), SimilarityEngine (candidates, scores, passages)
   Services/Extraction/  TextExtractor (pdf, docx, txt, code files)
@@ -75,7 +75,8 @@ app/
   Jobs/             ProcessSubmissionVersion (extract → fingerprint → compare), RecheckAssignment
   Notifications/    AssignmentPublished, DeadlineReminder, SubmissionReceived, GradesReleased, HighSimilarityDetected
   Console/Commands/ SendDeadlineReminders, CloseDueAssignments
-  Support/          ApiResponse, helpers
+  Exceptions/       BusinessRuleException(code, message, status), ApiExceptionRenderer (envelope for every error)
+  Support/          ApiResponse, UserAgent, helpers
 routes/api.php      requires routes/api/{auth,admin,courses,assignments,submissions,similarity,me}.php
 ```
 

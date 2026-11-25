@@ -4,12 +4,7 @@ node_modules/
 .env.*
 !.env.example
 api/vendor/
-api/storage/*.key
-api/storage/logs/*
-api/storage/framework/**/*
-!api/storage/framework/**/.gitignore
-api/storage/app/private/*
-api/public/storage
+api/phpunit.agent-*.xml
 web/dist/
 *.log
 .DS_Store

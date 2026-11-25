@@ -1,0 +1,11 @@
+Data centres consume roughly one to two percent of the world's electricity, and the share keeps growing as more services move online. Green computing is the practice of designing, operating and retiring computer systems in ways that reduce this environmental cost.
+
+The most visible lever is energy efficiency in hardware. Modern processors can lower their clock speed when demand is light, and storage arrays can spin down disks that are rarely read. Cooling is the other major consumer, so operators place facilities in cold climates, use outside air whenever possible, and reuse waste heat to warm nearby buildings.
+
+Software choices matter as much as hardware. An inefficient database query that runs a million times a day wastes real power. Developers can reduce this waste by caching results, compressing images, removing unused dependencies and scheduling heavy batch jobs for hours when the grid is supplied by solar or wind energy. Some cloud providers now publish the carbon intensity of each region, which allows teams to choose cleaner locations for workloads that are not sensitive to latency.
+
+The life cycle of devices is often forgotten. Manufacturing a laptop produces more emissions than several years of using it, so keeping equipment in service longer, repairing instead of replacing, and recycling components responsibly can have a larger effect than any power setting.
+
+Universities can contribute by teaching students to measure the energy use of their programs, by buying refurbished equipment for laboratories, and by turning off idle machines overnight. Small habits repeated across thousands of computers add up to meaningful savings.
+
+Green computing is not only an ethical choice. Lower energy bills, longer hardware life and better public reputation give organisations practical reasons to adopt it, and these reasons are likely to become stronger as regulations on carbon reporting spread.

@@ -1,0 +1,3 @@
+Assignment 2: The Impact of Artificial Intelligence on Software Testing
+
+Write an essay of 400 to 600 words that discusses how artificial intelligence is changing the way software is tested. Describe at least two concrete techniques, explain one benefit and one risk for a testing team, and finish with your own recommendation for a small company that is starting to use AI tools in its quality assurance process.

@@ -1,0 +1,17 @@
+Assignment 2: The Impact of Artificial Intelligence on Software Testing
+
+Write an essay of 400 to 600 words that discusses how artificial intelligence is changing the way software is tested. Describe at least two concrete techniques, explain one benefit and one risk for a testing team, and finish with your own recommendation for a small company that is starting to use AI tools in its quality assurance process.
+
+My essay
+
+Quality assurance used to mean a separate department receiving a finished build and trying to break it. Modern teams test continuously, and that shift created a huge volume of results to manage. Artificial intelligence is arriving exactly at the point where human attention has become the bottleneck.
+
+A useful example is flaky test detection. Some tests pass and fail randomly because of timing, shared state or network delays. Engineers waste hours rerunning pipelines and arguing about whether a failure is real. Machine learning models can study the history of each test, notice that its failures do not correlate with code changes, and label it as flaky so that it is quarantined and repaired instead of blocking everyone.
+
+Mutation testing has also become more practical thanks to AI. A mutation tool makes small deliberate mistakes in the code, for instance changing a greater-than sign into a greater-or-equal sign, and checks whether the test suite notices. Classic tools create so many mutants that runs take hours. Newer approaches use models to pick the mutants most likely to reveal weak tests, so the same insight arrives in a fraction of the time.
+
+For a testing team the benefit is focus. When noise from flaky tests and redundant checks disappears, people can concentrate on failures that really matter. The risk is over-automation: if every decision about a test is delegated to a model, nobody on the team remembers why a test exists or what requirement it protects. Knowledge that lived in people's heads slowly disappears, and the suite becomes something the team maintains without understanding.
+
+Another practical issue is skill. Junior engineers learn testing by writing tests by hand and seeing them fail. If tools write everything for them, they may never develop the instinct to ask what could go wrong.
+
+My recommendation for a small company is to start with flaky test detection because it gives quick, visible relief and is easy to check by hand. Keep a short written reason next to every quarantined test, and make fixing quarantined tests part of each sprint. Introduce AI-guided mutation testing afterwards to measure suite strength, and let juniors write at least some tests manually every week. In short, the company should use AI to remove noise, while keeping people in charge of deciding what quality means.

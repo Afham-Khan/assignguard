@@ -1,0 +1,17 @@
+Assignment 2: The Impact of Artificial Intelligence on Software Testing
+
+Write an essay of 400 to 600 words that discusses how artificial intelligence is changing the way software is tested. Describe at least two concrete techniques, explain one benefit and one risk for a testing team, and finish with your own recommendation for a small company that is starting to use AI tools in its quality assurance process.
+
+Answer
+
+For decades the testing pyramid has guided developers: many fast unit tests at the bottom, fewer integration tests in the middle and a small number of slow end-to-end tests at the top. Artificial intelligence does not remove this pyramid, but it is reshaping each of its layers in different ways.
+
+At the unit level, the most practical technique is property suggestion. Rather than writing single examples, a developer describes a rule, such as "sorting a list twice gives the same result as sorting it once", and an assistant proposes many random inputs that try to break the rule. Combining this with classic property-based testing libraries finds edge cases like empty lists, duplicate values and very large numbers that people rarely think of on their own.
+
+At the end-to-end level, AI agents can now explore a web application by clicking through pages the way a curious user would. They build a map of screens and actions, notice crashes or error messages, and save the steps that led there. This kind of exploration is valuable for older systems that have almost no documentation, because the agent discovers flows nobody remembered to describe.
+
+The clearest benefit is reach. A team of three testers cannot manually try thousands of input combinations every night, but an automated agent can, and it never gets bored. The most serious risk, in my view, is that the agent has no idea what the business actually needs. It can report that a page loads without errors while the price shown to the customer is completely wrong. Only a person who understands the domain can write the checks that matter most.
+
+Data privacy is also worth mentioning. Agents that explore a staging environment might copy real customer records into prompts or logs if the staging database was cloned from production. Teams should mask personal data before any AI tool touches it.
+
+If I were advising a small company, I would suggest a two-step plan. First, use AI assistants to strengthen unit tests through property suggestion, because the cost is low and the results are easy to review. Second, after the team is comfortable, run an exploratory agent against a staging copy with masked data once a week and treat its findings as leads to investigate, not as verdicts. The goal should be to give human testers better information, not to remove them from the process.
