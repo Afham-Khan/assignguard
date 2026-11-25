@@ -72,7 +72,8 @@ class SimilarityMatch extends Model
 
     public function isAgainstReference(): bool
     {
-        return $this->submission_b_id === null;
+        // Pairs are stored with document_a_id < document_b_id, so the reference can be on either side.
+        return $this->submission_a_id === null || $this->submission_b_id === null;
     }
 
     public function involves(Submission $submission): bool

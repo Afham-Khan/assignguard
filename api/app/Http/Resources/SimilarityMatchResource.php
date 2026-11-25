@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\SimilarityMatch;
 use App\Models\Submission;
+use App\Services\Similarity\SimilarityEngine;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,7 +20,15 @@ class SimilarityMatchResource extends JsonResource
             'a_coverage' => (float) $this->a_coverage,
             'b_coverage' => (float) $this->b_coverage,
             'shared_fingerprints' => $this->shared_fingerprints,
+            'band' => $this->when($this->relationLoaded('assignment'), fn () => app(SimilarityEngine::class)->band((float) $this->score, $this->assignment->similarity_threshold)),
             'is_reference' => $this->isAgainstReference(),
+            'reference' => $this->when($this->isAgainstReference() && $this->relationLoaded('documentA'), fn () => $this->reference()),
+            'assignment' => $this->whenLoaded('assignment', fn () => [
+                'id' => $this->assignment->id,
+                'title' => $this->assignment->title,
+                'similarity_threshold' => $this->assignment->similarity_threshold,
+                'course' => $this->assignment->relationLoaded('course') ? $this->assignment->course->only(['id', 'code', 'title']) : null,
+            ]),
             'submission_a' => $this->whenLoaded('submissionA', fn () => $this->side($this->submissionA)),
             'submission_b' => $this->whenLoaded('submissionB', fn () => $this->side($this->submissionB)),
             'passages' => $this->when(array_key_exists('passages', $this->resource->getAttributes()), fn () => $this->passages ?? []),
@@ -32,6 +41,15 @@ class SimilarityMatchResource extends JsonResource
             'reviewed_at' => $this->reviewed_at?->toIso8601ZuluString(),
             'created_at' => $this->created_at?->toIso8601ZuluString(),
         ];
+    }
+
+    /** @return array{id: int, title: string}|null */
+    private function reference(): ?array
+    {
+        $document = $this->submission_a_id === null ? $this->documentA : $this->documentB;
+        $reference = $document?->relationLoaded('referenceDocument') ? $document->referenceDocument : null;
+
+        return $reference ? ['id' => $reference->id, 'title' => $reference->title] : null;
     }
 
     /**

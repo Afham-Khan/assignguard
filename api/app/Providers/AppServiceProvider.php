@@ -50,6 +50,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(10)
             ->by($request->user()?->id ?: $request->ip()));
 
+        RateLimiter::for('course-join', fn (Request $request) => Limit::perMinute(10)
+            ->by($request->user()?->id ?: $request->ip()));
+
+        RateLimiter::for('receipts', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
+
         RateLimiter::for('ai', fn (Request $request) => Limit::perHour(20)
             ->by($request->user()?->id ?: $request->ip()));
     }

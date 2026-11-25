@@ -19,6 +19,12 @@ class SubmissionPolicy
         return $this->view($user, $submission);
     }
 
+    /** Extracted text for the grading viewer: staff only, never students. */
+    public function viewText(User $user, Submission $submission): bool
+    {
+        return $user->isAdmin() || $this->teaches($user, $submission);
+    }
+
     public function grade(User $user, Submission $submission): bool
     {
         return $this->teaches($user, $submission);

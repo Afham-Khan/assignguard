@@ -33,6 +33,7 @@ class CourseResource extends JsonResource
             'archived_at' => $this->archived_at?->toIso8601ZuluString(),
             'students_count' => $this->whenCounted('students'),
             'assignments_count' => $this->whenCounted('assignments'),
+            'pending_grading_count' => $this->whenCounted('pending_grading'),
             'created_at' => $this->created_at?->toIso8601ZuluString(),
             'updated_at' => $this->updated_at?->toIso8601ZuluString(),
         ];

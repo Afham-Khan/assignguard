@@ -25,6 +25,7 @@ abstract class TestCase extends BaseTestCase
     protected function signIn(?User $user = null): User
     {
         $user ??= User::factory()->student()->create();
+        $this->app['auth']->forgetGuards();
         $this->actingAs($user, 'web');
 
         return $user;

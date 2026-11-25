@@ -23,6 +23,8 @@ class UserResource extends JsonResource
             'is_active' => $this->is_active,
             'last_login_at' => $this->last_login_at?->toIso8601ZuluString(),
             'created_at' => $this->created_at?->toIso8601ZuluString(),
+            'submissions_count' => $this->whenCounted('submissions'),
+            'average_score' => $this->whenAggregated('submissions', 'final_score', 'avg', fn ($avg) => round((float) $avg, 2)),
             'joined_at' => $this->whenPivotLoaded('course_student', fn () => $this->pivot->joined_at
                 ? Carbon::parse($this->pivot->joined_at)->toIso8601ZuluString()
                 : null),

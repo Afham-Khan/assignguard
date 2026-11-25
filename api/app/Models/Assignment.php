@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 #[Fillable([
-    'course_id', 'title', 'instructions', 'kind', 'status', 'publish_at', 'due_at', 'late_until',
+    'course_id', 'title', 'instructions', 'kind', 'status', 'publish_at', 'announced_at', 'due_at', 'late_until',
     'late_penalty_per_day', 'max_points', 'allowed_extensions', 'max_file_mb', 'max_attempts',
     'similarity_enabled', 'similarity_threshold', 'show_similarity_to_students', 'starter_text', 'created_by',
 ])]
@@ -30,6 +30,7 @@ class Assignment extends Model
             'kind' => AssignmentKind::class,
             'status' => AssignmentStatus::class,
             'publish_at' => 'datetime',
+            'announced_at' => 'datetime',
             'due_at' => 'datetime',
             'late_until' => 'datetime',
             'late_penalty_per_day' => 'decimal:2',
@@ -92,9 +93,24 @@ class Assignment extends Model
             && ($this->publish_at === null || $this->publish_at->lte($at));
     }
 
-    public function closesAt(): Carbon
+    public function closesAt(): ?Carbon
     {
         return $this->late_until ?? $this->due_at;
+    }
+
+    public function isPastDue(?Carbon $at = null): bool
+    {
+        return $this->due_at !== null && ($at ?? now())->gt($this->due_at);
+    }
+
+    public function hasSubmissions(): bool
+    {
+        return $this->submissions()->exists();
+    }
+
+    public function hasGrades(): bool
+    {
+        return $this->submissions()->whereNotNull('graded_at')->exists();
     }
 
     public function isAcceptingSubmissions(?Carbon $at = null): bool
@@ -103,6 +119,7 @@ class Assignment extends Model
 
         return $this->status === AssignmentStatus::Published
             && ($this->publish_at === null || $this->publish_at->lte($at))
+            && $this->closesAt() !== null
             && $at->lte($this->closesAt());
     }
 
@@ -125,6 +142,12 @@ class Assignment extends Model
     {
         $query->where('status', '!=', AssignmentStatus::Draft->value)
             ->where(fn (Builder $q) => $q->whereNull('publish_at')->orWhere('publish_at', '<=', now()));
+    }
+
+    #[Scope]
+    protected function awaitingAnnouncement(Builder $query): void
+    {
+        $query->published()->whereNull('announced_at');
     }
 
     #[Scope]

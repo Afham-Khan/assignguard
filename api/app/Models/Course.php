@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Str;
 
 #[Fillable(['code', 'title', 'section', 'term', 'description', 'teacher_id', 'join_code', 'join_enabled', 'archived_at'])]
@@ -68,6 +69,12 @@ class Course extends Model
     public function assignments(): HasMany
     {
         return $this->hasMany(Assignment::class);
+    }
+
+    /** @return HasManyThrough<Submission, Assignment, $this> */
+    public function submissions(): HasManyThrough
+    {
+        return $this->hasManyThrough(Submission::class, Assignment::class);
     }
 
     /** @return HasMany<Announcement, $this> */

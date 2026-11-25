@@ -83,3 +83,40 @@ A score is a **flag, not a verdict**. Open the compare view and read the highlig
 - Many tiny scattered highlights → usually shared terminology, quotations or a common source; check the reference list.
 - A high score on a very short submission means less than the same score on a long one.
 Then mark the match **dismissed** or **confirmed** with a note. The student's grade is never changed automatically.
+
+## 12. In the database (jobs, candidate search, flags)
+Code: `api/app/Jobs/{ProcessSubmissionVersion,ProcessReferenceDocument,RecheckAssignment}.php`, `api/app/Services/Similarity/{DocumentIndexer,SimilarityService,SimilarityOverview}.php`. Tests: `api/tests/Feature/{Jobs,Similarity}`.
+
+**Pipeline per upload** (queued after the submit transaction commits; 3 tries, back-off 10/60/180 s, 120 s timeout, unique per version):
+1. Extract the stored file → `documents.text`, `word_count`, `status` (`ready|empty|failed` + `error`).
+2. Fingerprints: delete the document's old rows, insert the new ones in chunks of 1,000 inside one transaction.
+3. If similarity is on for the assignment: `SimilarityService::compareDocument()`. Only the student's **current** version is compared; an older version is indexed (its text stays viewable) but skipped.
+
+**Candidate search** is one Query Builder statement (no PHP loop over the class):
+```sql
+SELECT theirs.document_id, COUNT(DISTINCT mine.hash) AS shared
+FROM fingerprints mine JOIN fingerprints theirs ON theirs.hash = mine.hash
+WHERE mine.document_id = :doc AND theirs.document_id <> :doc
+  AND theirs.document_id IN (  -- latest version of every OTHER student + the course's reference documents
+        SELECT v.document_id FROM submissions s JOIN submission_versions v ON v.id = s.current_version_id
+        WHERE s.assignment_id = :assignment AND s.id <> :submission AND v.document_id IS NOT NULL
+        UNION ALL
+        SELECT document_id FROM reference_documents
+        WHERE course_id = :course AND document_id IS NOT NULL AND (assignment_id IS NULL OR assignment_id = :assignment))
+GROUP BY theirs.document_id HAVING COUNT(DISTINCT mine.hash) >= 3
+ORDER BY shared DESC
+```
+Measured plan (`EXPLAIN ANALYZE` on the seeded demo, 20 essays): the pool comes from `submissions_assignment_id_*` + `submission_versions_pkey`, their fingerprints from `fingerprints_document_id_index`, and each hash is probed with `fingerprints_hash_index`; 1.7 ms. With a large table PostgreSQL starts from `mine` (document_id index) and probes the hash index instead — both paths are indexed. Starter hashes are removed afterwards in PHP (the list can be long), so a pair that only shares the question becomes a candidate but scores 0 and is not stored.
+
+**Storing a match:** pairs are ordered (`document_a_id < document_b_id`, so passages `a`/`b` always refer to the lower id). New pair → `pending`. Existing pair whose score moved by ≤ 5 points keeps the teacher's decision; a bigger move sends it back to `pending`. A pair that no longer shares ≥ 3 fingerprints is deleted if unreviewed, or kept with zero numbers if a teacher already reviewed it (the decision stays on record). Byte-identical files (same `sha256`) are a 100 % match even when no text could be extracted.
+
+**Superseded versions:** when a student uploads again, matches pointing at their older version's document are deleted (derived data), and the other students in those pairs are recomputed.
+
+**Flags (defined here, used everywhere):**
+- `similarity_score` = highest score over the submission's matches — what the engine measured; a teacher's review never changes it. 0 when checked with no matches.
+- `flagged` = the submission has a match that is **not dismissed** and scores ≥ the assignment threshold. Dismissing the only high match unflags it; confirming keeps it flagged; moving back to pending restores the flag.
+- The teacher gets `HighSimilarityDetected` (database + mail) once each time a submission changes from not flagged to flagged by the pipeline (never for their own review actions).
+
+**Re-check** (`POST assignments/{id}/similarity/recheck`, or after changing the threshold/starter text): every latest document is compared again, each pair once (a document skips the ones processed before it), then every submission's flag is recomputed with the current threshold.
+
+**Concurrency:** all writes for one assignment run inside a transaction holding `pg_advisory_xact_lock(7311, assignment_id)`, so two workers never race on the same pair or flag. Each job commits its fingerprints before it compares, so of two simultaneous uploads at least the second one sees the first.

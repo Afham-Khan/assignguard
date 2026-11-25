@@ -68,15 +68,17 @@ app/
   Models/           Eloquent models, casts, relationships, scopes
   Policies/
   Services/         AuthService, AccountService (profile, password, sessions), DashboardService, CourseService, AssignmentService, SubmissionService, GradingService,
-                    ReceiptService, AuditLogger, ReportService, SettingsService
-  Services/Similarity/  TextNormalizer, Winnowing (fingerprints), SimilarityEngine (candidates, scores, passages)
+                    ReceiptService, AuditLogger, ReportService, SettingsService, EnrollmentService, AnnouncementService,
+                    ReferenceDocumentService, AdminUserService, UserProvisioner (account for someone else + reset link)
+  Services/Similarity/  TextNormalizer, Winnowing (fingerprints), SimilarityEngine (pure: scores, passages), DocumentIndexer (extract + store fingerprints),
+                    SimilarityService (SQL candidate search, matches, flags, review), SimilarityOverview (summary, pair lists, compare view, review queue)
   Services/Extraction/  TextExtractor (pdf, docx, txt, code files)
-  Services/Ai/      FeedbackDrafter (interface), GeminiFeedbackDrafter, TemplateFeedbackDrafter, RubricSuggester
-  Jobs/             ProcessSubmissionVersion (extract → fingerprint → compare), RecheckAssignment
-  Notifications/    AssignmentPublished, DeadlineReminder, SubmissionReceived, GradesReleased, HighSimilarityDetected
-  Console/Commands/ SendDeadlineReminders, CloseDueAssignments
+  Services/Ai/      FeedbackDrafter (interface), GeminiFeedbackDrafter, TemplateFeedbackDrafter, FeedbackDraftService (picks Gemini or template), GeminiClient, RubricSuggester
+  Jobs/             ProcessSubmissionVersion (extract → fingerprint → compare), ProcessReferenceDocument, RecheckAssignment
+  Notifications/    AssignmentPublished, CourseAnnouncementPosted, DeadlineReminder, SubmissionReceived, GradesReleased, HighSimilarityDetected
+  Console/Commands/ SendDeadlineReminders (hourly), CloseDueAssignments (15 min), PublishScheduledAssignments (5 min); schedule in routes/console.php
   Exceptions/       BusinessRuleException(code, message, status), ApiExceptionRenderer (envelope for every error)
-  Support/          ApiResponse, UserAgent, helpers
+  Support/          ApiResponse, UserAgent, CsvReader (streamed CSV import), helpers
 routes/api.php      requires routes/api/{auth,admin,courses,assignments,submissions,similarity,me}.php
 ```
 
@@ -88,7 +90,7 @@ All tables have `id bigint`, `created_at`, `updated_at` unless noted. FKs `casca
 - **courses**: code (e.g. `SE-312`), title, section (nullable), term (e.g. `Fall 2026`), description, teacher_id → users, join_code (8 chars, unique, regenerable), join_enabled (bool), archived_at.
 - **course_student**: course_id, student_id, joined_at; unique(course_id, student_id).
 - **announcements**: course_id, author_id, title, body, pinned (bool).
-- **assignments**: course_id, title, instructions (text, markdown), kind (`text|code`), status (`draft|published|closed`), publish_at (nullable, scheduled release), due_at, late_until (nullable), late_penalty_per_day (numeric 0–100, %), max_points (numeric), allowed_extensions (jsonb, e.g. `["pdf","docx","txt"]`), max_file_mb (int), max_attempts (int, 1–10), similarity_enabled (bool), similarity_threshold (int %, default 40), show_similarity_to_students (bool), starter_text (text, nullable — question/template text excluded from matching), created_by.
+- **assignments**: course_id, title, instructions (text, markdown), kind (`text|code`), status (`draft|published|closed`), publish_at (nullable, scheduled release), announced_at (nullable — set once when students are notified; makes `AssignmentService::announce()` idempotent), due_at (nullable only on drafts, e.g. a duplicate; publish requires it), late_until (nullable), late_penalty_per_day (numeric 0–100, %), max_points (numeric), allowed_extensions (jsonb, e.g. `["pdf","docx","txt"]`), max_file_mb (int), max_attempts (int, 1–10), similarity_enabled (bool), similarity_threshold (int %, default 40), show_similarity_to_students (bool), starter_text (text, nullable — question/template text excluded from matching), created_by.
 - **assignment_files**: assignment_id, original_name, path, mime, size (teacher handouts).
 - **rubric_criteria**: assignment_id, title, description, max_points, position.
 - **submissions**: assignment_id, student_id, status (`submitted|graded|returned`), attempts (int), current_version_id (nullable), first_submitted_at, last_submitted_at, is_late (bool), late_days (int), similarity_status (`pending|processing|done|failed|skipped`), similarity_score (numeric, max over matches), flagged (bool), raw_score, penalty, final_score, feedback (text), feedback_source (`manual|gemini|template`), graded_by, graded_at, released_at. unique(assignment_id, student_id).
@@ -120,27 +122,31 @@ All tables have `id bigint`, `created_at`, `updated_at` unless noted. FKs `casca
 
 ## 6. Business rules
 
-- Students join with the course join code (or teacher adds by email / CSV). Teachers are created by admin. Students may self-register.
+- Students join with the course join code (or teacher adds by email / CSV). Teachers are created by admin. Students may self-register. Join errors: `join-code-invalid`, `course-archived`, `join-disabled` (422), `already-enrolled` (409). Accounts created by admin or by a teacher's CSV import get a random password and a password-reset link email. CSV imports: header row required, max 500 rows, per-row results (`created|enrolled|already_enrolled|exists|not_student|not_found|invalid`); file-level codes `csv-invalid-header`, `csv-empty`, `csv-too-many-rows`.
+- Admin cannot change their own role or deactivate themselves (`cannot-change-own-role`, `cannot-deactivate-self`); a teacher who owns courses cannot change role (`teacher-owns-courses`). Deactivation only sets `is_active=false`; `EnsureActive` signs the user out on their next request. Reference documents are visible to the course teacher and admin only (they may be past solutions).
 - Submit allowed when assignment is `published`, `publish_at` passed, and now ≤ `late_until ?? due_at`, attempts < `max_attempts`, extension allowed, size ≤ max. Each upload is a new **version**; the latest version is graded.
 - Late: `late_days = ceil((submitted_at − due_at)/1 day)` if after due. `penalty = min(raw, raw × late_days × late_penalty_per_day / 100)`; `final = raw − penalty`.
 - Grading: rubric scores sum to `raw_score` (if rubric exists) else manual raw score ≤ max_points. Grades stay hidden until **released** (per submission or bulk "release all graded").
 - Receipt: every version gets `receipt_code` + `sha256`; public `GET /api/v1/receipts/{code}` verifies it (shows course, assignment, student name initials, time, hash — no file).
-- Assignment cannot be deleted once it has submissions (close it instead). Rubric locked once any grade exists.
+- Assignment cannot be deleted once it has submissions (close it instead). Rubric locked once any grade exists. `kind` and `allowed_extensions` are locked after the first submission. With a rubric, `max_points` = sum of criteria.
+- Lifecycle: `draft → published → closed` (`reopen` back to published only while the due date / late window is still ahead). Publishing with a future `publish_at` keeps status `published` but hidden ("scheduled") until then; students are notified once (`announced_at`) on publish or by the scheduler.
+- A graded submission cannot receive a new version. Editing a released grade is allowed, audited (`grade.updated_after_release`) and re-notifies the student.
+- Business codes: `not-open`, `deadline-passed`, `attempts-exhausted`, `already-graded` (409), `file-type-not-allowed` (also when content does not match the extension), `file-too-large`, `empty-file`, `has-submissions` (409), `rubric-locked` (409), `rubric-defines-points` (409), `due-date-required`, `due-in-past`, `not-graded`, `too-many-files`.
 - Teacher sees only own courses; admin sees all (read-only on grades); student sees only own submissions, never other students' names in similarity (only own score, and only when `show_similarity_to_students`).
 
 ## 7. Endpoints (v1)
 
 Auth & me: `POST auth/register`, `POST auth/login`, `POST auth/logout`, `GET auth/me`, `POST auth/forgot-password`, `POST auth/reset-password`, `PUT me/profile`, `PUT me/password`, `GET me/sessions`, `DELETE me/sessions/{id}`, `DELETE me/sessions` (others), `GET me/notifications`, `POST me/notifications/read` (ids or all), `GET me/dashboard` (role-shaped).
 
-Admin: `GET admin/stats`, `GET|POST admin/users`, `GET|PUT admin/users/{id}`, `POST admin/users/{id}/toggle-active`, `POST admin/users/{id}/reset-password`, `POST admin/users/import` (CSV), `GET admin/courses`, `GET admin/audit-logs`, `GET|PUT admin/settings`, `GET admin/reports/integrity` (flag rates per course).
+Admin: `GET admin/stats`, `GET|POST admin/users`, `GET|PUT admin/users/{id}`, `POST admin/users/{id}/toggle-active`, `POST admin/users/{id}/reset-password`, `POST admin/users/import` (CSV), `GET admin/courses` (same handler as `GET courses`, plus `teacher_id` filter), `GET admin/audit-logs`, `GET|PUT admin/settings`, `GET admin/reports/integrity` (flag rates per course).
 
-Courses: `GET|POST courses`, `GET|PUT courses/{id}`, `POST courses/{id}/archive`, `POST courses/{id}/join-code` (regenerate), `POST courses/join` (student, by code), `GET courses/{id}/students`, `POST courses/{id}/students` (by emails), `POST courses/{id}/students/import`, `DELETE courses/{id}/students/{studentId}` (unenrol — keeps submissions), `GET|POST courses/{id}/announcements`, `PUT|DELETE announcements/{id}`, `GET courses/{id}/gradebook`, `GET courses/{id}/gradebook/export` (CSV), `GET|POST courses/{id}/references`, `DELETE references/{id}`.
+Courses: `GET|POST courses`, `GET|PUT courses/{id}`, `POST courses/{id}/archive`, `POST courses/{id}/unarchive`, `POST courses/{id}/join-code` (regenerate), `POST courses/{id}/toggle-join` (flip join_enabled), `POST courses/join` (student, by code), `GET courses/{id}/students`, `POST courses/{id}/students` (by emails), `POST courses/{id}/students/import`, `DELETE courses/{id}/students/{studentId}` (unenrol — keeps submissions), `GET|POST courses/{id}/announcements`, `PUT|DELETE announcements/{id}`, `GET courses/{id}/gradebook`, `GET courses/{id}/gradebook/export` (CSV), `GET|POST courses/{id}/references`, `DELETE references/{id}`.
 
-Assignments: `GET courses/{id}/assignments`, `POST courses/{id}/assignments`, `GET|PUT assignments/{id}`, `POST assignments/{id}/publish`, `POST assignments/{id}/close`, `POST assignments/{id}/duplicate`, `DELETE assignments/{id}` (only without submissions), `PUT assignments/{id}/rubric`, `POST assignments/{id}/rubric/suggest` (AI with fallback), `POST|DELETE assignments/{id}/files`, `GET assignment-files/{id}/download`, `GET assignments/{id}/stats`.
+Assignments: `GET courses/{id}/assignments`, `POST courses/{id}/assignments`, `GET|PUT assignments/{id}`, `POST assignments/{id}/publish`, `POST assignments/{id}/close`, `POST assignments/{id}/reopen`, `POST assignments/{id}/duplicate`, `DELETE assignments/{id}` (only without submissions), `PUT assignments/{id}/rubric`, `POST assignments/{id}/rubric/suggest` (AI with fallback), `POST assignments/{id}/files`, `DELETE assignments/{id}/files/{fileId}`, `GET assignment-files/{id}/download`, `GET assignments/{id}/stats`.
 
 Submissions: `GET assignments/{id}/submissions` (teacher; filters status, flagged, late, search), `GET assignments/{id}/my-submission` (student), `POST assignments/{id}/submit` (multipart `file`, `note`), `GET submissions/{id}`, `GET submissions/{id}/versions`, `GET versions/{id}/download`, `GET versions/{id}/text`, `PUT submissions/{id}/grade` (rubric scores, raw score, feedback, feedback_source), `POST submissions/{id}/feedback-draft` (AI), `POST submissions/{id}/release`, `POST assignments/{id}/release-grades`, `GET receipts/{code}` (public), `GET versions/{id}/receipt` (receipt data).
 
-Similarity: `GET assignments/{id}/similarity` (matches list + summary + distribution), `GET similarity/{matchId}` (both texts + passages), `PUT similarity/{matchId}/review`, `POST assignments/{id}/similarity/recheck`, `GET review-queue` (teacher: pending flagged matches across courses).
+Similarity (routes/api/similarity.php, staff only): `GET assignments/{id}/similarity` (data = matched pairs, paginated; meta = summary + distribution), `GET similarity/{matchId}` (both texts + passages), `PUT similarity/{matchId}/review`, `POST assignments/{id}/similarity/recheck`, `GET review-queue` (teacher: pending flagged matches across courses).
 
 ## 8. Frontend conventions (mirror DineFlow, our own look)
 
