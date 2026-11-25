@@ -3,12 +3,13 @@
   "version": "1.0.0",
   "scripts": {
     "db": "node scripts/db.mjs",
-    "api": "cd api && php artisan serve --host=127.0.0.1 --port=8010",
-    "queue": "cd api && php artisan queue:work --tries=3 --timeout=120",
-    "scheduler": "cd api && php artisan schedule:work",
+    "api": "npm run wait-db && cd api && php artisan serve --host=127.0.0.1 --port=8010",
+    "queue": "npm run wait-db && cd api && php artisan queue:work --tries=3 --timeout=120",
+    "scheduler": "npm run wait-db && cd api && php artisan schedule:work",
     "web": "cd web && npm run dev",
     "dev": "concurrently -k -n db,api,queue,sched,web -c blue,magenta,yellow,gray,cyan \"npm:db\" \"npm:api\" \"npm:queue\" \"npm:scheduler\" \"npm:web\"",
-    "test": "cd api && php artisan test"
+    "test": "cd api && php artisan test",
+    "wait-db": "node scripts/wait-db.mjs"
   },
   "description": "AssignGuard - coursework submission and academic integrity platform",
   "devDependencies": {
