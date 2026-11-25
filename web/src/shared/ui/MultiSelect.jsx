@@ -140,7 +140,7 @@ export function FilterChip({ label, options, value, onChange, multiple = false, 
         <PopoverTrigger asChild>
           <button
             type="button"
-            className={cn('inline-flex h-full min-w-0 items-center gap-1.5 rounded-md pl-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action', active ? 'pr-1.5' : 'pr-3')}
+            className={cn('relative inline-flex h-full min-w-0 items-center gap-1.5 rounded-md pl-2.5 touch-target focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action', active ? 'pr-1.5' : 'pr-3')}
           >
             {active ? IconCmp ? <IconCmp className="size-3.5 shrink-0" aria-hidden="true" /> : <ListFilter className="size-3.5 shrink-0" aria-hidden="true" /> : <Plus className="size-3.5 shrink-0" aria-hidden="true" />}
             <span className="shrink-0">{label}</span>
@@ -157,7 +157,7 @@ export function FilterChip({ label, options, value, onChange, multiple = false, 
             type="button"
             onClick={clear}
             aria-label={`Clear ${label}`}
-            className="mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded hover:bg-action-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action coarse:size-9"
+            className="relative mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded touch-target hover:bg-action-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action coarse:size-9"
           >
             <X className="size-3.5" aria-hidden="true" />
           </button>

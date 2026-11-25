@@ -5,7 +5,7 @@
 /*
  * AssignGuard design tokens — the ONLY place colours live (docs/ARCHITECTURE.md §8).
  * "Iris" (light, default) and "Night" (dark). Hex only: no oklch / color-mix (Safari 15).
- * Values from the §8 table are exact; the few extra roles below each table (sidebar hover/line, action-line,
+ * Values from the §8 table are exact except ink-subtle, darkened (light) / lifted (dark) to 4.5:1 on every surface; the few extra roles below each table (sidebar hover/line, action-line,
  * overlay, shadow tint) are derived from them for states the table does not name.
  */
 :root,
@@ -18,7 +18,7 @@
   --line-strong: #d3d0e0;
   --ink: #17151f;
   --ink-muted: #5b5869;
-  --ink-subtle: #8a8798;
+  --ink-subtle: #6c697d;
 
   --sidebar: #15131d;
   --sidebar-ink: #e9e7f2;
@@ -63,7 +63,7 @@
   --line-strong: #3a364a;
   --ink: #ecebf3;
   --ink-muted: #a3a0b3;
-  --ink-subtle: #77748a;
+  --ink-subtle: #8a879c;
 
   --sidebar: #0b0a10;
   --sidebar-ink: #e9e7f2;
@@ -257,6 +257,21 @@
   .num {
     font-variant-numeric: tabular-nums;
   }
+  /* Touch: an invisible 44px hit area centred on a smaller control (the control must be positioned). */
+  @media (pointer: coarse) {
+    .touch-target::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 100%;
+      height: 100%;
+      min-width: 44px;
+      min-height: 44px;
+      -webkit-transform: translate(-50%, -50%);
+      transform: translate(-50%, -50%);
+    }
+  }
 }
 
 /* Reduced motion: no rises, slides or shimmer — content simply appears. */
@@ -272,5 +287,21 @@
   }
   .skeleton {
     background-image: none;
+  }
+}
+
+/* Printing one element only (receipts): a portal with .ag-print-root is the only thing printed while body has .ag-printing. */
+.ag-print-root {
+  display: none;
+}
+@media print {
+  body.ag-printing > *:not(.ag-print-root) {
+    display: none !important;
+  }
+  body.ag-printing .ag-print-root {
+    display: block !important;
+  }
+  body.ag-printing {
+    background: #ffffff;
   }
 }

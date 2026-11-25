@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router'
+import { Navigate, createBrowserRouter } from 'react-router'
 import { AppShell } from '@/shared/layout/AppShell'
 import { NotFoundPage, RouteError } from '@/shared/layout/StatusScreens'
 import { GuestOnly, HomeRedirect, RequireAuth, RequireRole } from './guards'
@@ -28,6 +28,7 @@ const routes = [
     ],
   },
   // Public, anyone
+  { path: '/verify', errorElement: <RouteError />, lazy: page(() => import('@/features/receipts/VerifyReceiptPage')) },
   { path: '/verify/:code', errorElement: <RouteError />, lazy: page(() => import('@/features/receipts/VerifyReceiptPage')) },
 
   // Signed in
@@ -47,6 +48,7 @@ const routes = [
         path: 'settings',
         handle: { crumb: 'Settings' },
         children: [
+          { index: true, element: <Navigate to="profile" replace /> },
           { path: 'profile', handle: { crumb: 'Profile' }, lazy: page(() => import('@/features/settings/ProfilePage')) },
           { path: 'security', handle: { crumb: 'Security' }, lazy: page(() => import('@/features/settings/SecurityPage')) },
         ],

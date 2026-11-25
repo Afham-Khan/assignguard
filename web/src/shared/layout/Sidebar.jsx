@@ -81,8 +81,8 @@ export function Sidebar({ user, collapsed = false, onToggle, onNavigate, badges 
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-expanded={!collapsed}
               className={cn(
-                'flex h-9 items-center gap-3 rounded-md px-2.5 text-sm font-medium text-sidebar-muted transition-colors duration-150 hover:bg-sidebar-hover hover:text-sidebar-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action',
-                collapsed ? 'w-9 justify-center px-0' : 'w-full',
+                'flex h-9 items-center gap-3 rounded-md px-2.5 text-sm font-medium text-sidebar-muted transition-colors duration-150 coarse:h-11 hover:bg-sidebar-hover hover:text-sidebar-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action',
+                collapsed ? 'w-9 justify-center px-0 coarse:w-11' : 'w-full',
               )}
             >
               {collapsed ? <PanelLeftOpen className="size-[18px]" aria-hidden="true" /> : <PanelLeftClose className="size-[18px]" aria-hidden="true" />}

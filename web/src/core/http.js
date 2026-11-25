@@ -52,7 +52,7 @@ export const buildUrl = (url, params) => {
   return path.includes('?') ? `${path}&${query.slice(1)}` : `${path}${query}`
 }
 
-const readCookie = (name) => {
+export const readCookie = (name) => {
   if (typeof document === 'undefined') return null
   const hit = document.cookie.split('; ').find((c) => c.startsWith(`${name}=`))
   if (!hit) return null

@@ -1,6 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
+import { useReturnFocus } from '@/shared/lib/useReturnFocus'
 import { IconTile } from './IconTile'
 
 const SIZES = { sm: 'sm:max-w-[28rem]', md: 'sm:max-w-[34rem]', lg: 'sm:max-w-[46rem]', xl: 'sm:max-w-[56rem]' }
@@ -17,12 +18,14 @@ export const closeButtonClass =
  * Props: size sm|md|lg|xl, icon + iconTone (IconTile above the title), trigger, hideClose.
  */
 export function Dialog({ open, onOpenChange, title, description, children, footer, size = 'md', icon, iconTone, trigger, hideClose, className }) {
+  const onCloseAutoFocus = useReturnFocus(open)
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       {trigger ? <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger> : null}
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className={overlayClass} />
         <DialogPrimitive.Content
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             'fixed z-[60] flex flex-col bg-surface shadow-sheet ring-1 ring-line focus:outline-none',
             'inset-x-0 bottom-0 max-h-[92vh] rounded-t-2xl pb-safe data-[state=open]:animate-sheet-in-bottom data-[state=closed]:animate-sheet-out-bottom',

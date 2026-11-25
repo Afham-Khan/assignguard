@@ -6,7 +6,7 @@ import { Reveal } from '@/shared/motion'
 import { IconTile } from './IconTile'
 
 const backClass =
-  'inline-flex h-7 items-center gap-1.5 rounded-md pr-2 text-13 font-medium text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action'
+  'inline-flex h-7 items-center gap-1.5 rounded-md pr-2 coarse:-my-2 coarse:h-11 text-13 font-medium text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action'
 
 /**
  * Page anatomy step 1 (header → summary figures → toolbar → content).

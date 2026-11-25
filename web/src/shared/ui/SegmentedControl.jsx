@@ -48,7 +48,7 @@ export function SegmentedControl({ options, value, onValueChange, size = 'md', f
             onKeyDown={(e) => move(e, i)}
             className={cn(
               'relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action',
-              size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-13 coarse:h-10',
+              size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-13 coarse:h-11',
               fullWidth && 'flex-1',
               on ? 'text-ink' : 'text-ink-muted hover:text-ink',
             )}

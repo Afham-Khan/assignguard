@@ -10,7 +10,7 @@ const VARIANTS = {
 }
 
 const SIZES = {
-  xs: 'size-7 coarse:size-10 [&>svg]:size-4',
+  xs: 'size-7 coarse:size-10 touch-target [&>svg]:size-4',
   sm: 'size-8 coarse:size-11 [&>svg]:size-4',
   md: 'size-9 coarse:size-11 [&>svg]:size-[18px]',
   lg: 'size-11 [&>svg]:size-5',

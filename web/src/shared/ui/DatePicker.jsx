@@ -70,7 +70,7 @@ function Calendar({ selected, onPick, min, max }) {
   }
 
   const nav =
-    'inline-flex size-8 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-30 coarse:size-10'
+    'relative inline-flex size-8 items-center justify-center rounded-md text-ink-muted touch-target transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-30 coarse:size-10'
 
   return (
     <div className="w-[284px] max-w-full p-3">
@@ -157,7 +157,7 @@ function Trigger({ id, text, placeholder, invalid, disabled, size, hint, error, 
           type="button"
           onClick={onClear}
           aria-label="Clear date"
-          className="absolute right-1.5 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded text-ink-subtle hover:bg-surface-hover hover:text-ink coarse:size-9"
+          className="absolute right-1.5 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded text-ink-subtle touch-target hover:bg-surface-hover hover:text-ink coarse:size-9"
         >
           <X className="size-3.5" aria-hidden="true" />
         </button>

@@ -110,7 +110,7 @@ function UserMenu({ user, preview }) {
         <button
           type="button"
           aria-label="Account menu"
-          className="flex h-9 items-center gap-2 rounded-md pl-1 pr-1 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action data-[state=open]:bg-surface-hover lg:pr-2 coarse:h-11"
+          className="flex h-9 items-center gap-2 rounded-md pl-1 pr-1 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action data-[state=open]:bg-surface-hover lg:pr-2 coarse:h-11 coarse:min-w-11 coarse:justify-center"
         >
           <Avatar name={user?.name} size="sm" />
           <span className="hidden max-w-[160px] truncate text-sm font-medium text-ink lg:block">{user?.name}</span>
@@ -148,8 +148,8 @@ function UserMenu({ user, preview }) {
   )
 }
 
-export function Topbar({ user, onOpenNav, preview }) {
-  const navigate = useNavigate()
+/** `notifications({ unread, preview })` renders the bell; the app layer supplies it so shared/ never imports a feature. */
+export function Topbar({ user, onOpenNav, preview, notifications }) {
   const unread = user?.unread_notifications ?? 0
   return (
     <header className="sticky-safe top-0 z-40 border-b border-line bg-canvas pt-safe">
@@ -159,18 +159,13 @@ export function Topbar({ user, onOpenNav, preview }) {
         <button
           type="button"
           onClick={() => toast.info('Search is coming soon')}
-          className="hidden h-9 w-56 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-ink-subtle shadow-xs transition-colors hover:border-line-strong hover:text-ink-muted md:flex lg:w-64"
+          className="hidden h-9 w-56 items-center gap-2 rounded-md border coarse:h-11 border-line bg-surface px-3 text-sm text-ink-subtle shadow-xs transition-colors hover:border-line-strong hover:text-ink-muted md:flex lg:w-64"
         >
           <Search className="size-4" aria-hidden="true" />
           <span className="flex-1 text-left">Search</span>
         </button>
         <div className="flex items-center gap-0.5">
-          <IconButton
-            icon={Bell}
-            label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-            badge={unread ? (unread > 99 ? '99+' : unread) : undefined}
-            onClick={() => navigate('/notifications')}
-          />
+          {notifications ? notifications({ unread, preview }) : null}
           <ThemeMenu />
           <span aria-hidden="true" className="mx-1.5 h-5 w-px bg-line max-sm:hidden" />
           <UserMenu user={user} preview={preview} />

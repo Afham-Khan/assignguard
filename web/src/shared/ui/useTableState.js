@@ -70,6 +70,8 @@ export function useTableState({ filters: filterKeys = [], defaultPageSize = 25, 
   const setPageSize = useCallback((s) => update({ per_page: s === defaultPageSize ? '' : s }), [update, defaultPageSize])
   const setSearch = useCallback((v) => update({ search: v }), [update])
   const setFilter = useCallback((name, v) => update({ [name]: v }), [update])
+  /** Several filters in one URL update: setFilters({ from: '2026-11-01', to: '2026-11-25' }). */
+  const setFilters = useCallback((changes) => update(changes), [update])
   const setSorting = useCallback(
     (updater) => {
       const next = typeof updater === 'function' ? updater(sorting) : updater
@@ -92,5 +94,5 @@ export function useTableState({ filters: filterKeys = [], defaultPageSize = 25, 
     return p
   }, [page, pageSize, search, sorting, filters])
 
-  return { page, pageSize, search, sorting, filters, params, setPage, setPageSize, setSearch, setFilter, setSorting, reset }
+  return { page, pageSize, search, sorting, filters, params, setPage, setPageSize, setSearch, setFilter, setFilters, setSorting, reset }
 }
