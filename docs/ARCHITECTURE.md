@@ -55,7 +55,7 @@ Git: `main` (release) ← `staging` (integration) ← `feature/backend` (all API
 - Timestamps ISO-8601 UTC. The database and API stay UTC; only text written for people (notification `title`/`body`, emails) is formatted in `config('app.display_timezone')` (`APP_DISPLAY_TIMEZONE`, default `Asia/Karachi`), e.g. "SE-312 · Due Sat 28 Nov, 11:59 PM". Notification `data` keeps machine values (`due_at`, `submitted_at` ISO) and a SPA `url`. Audit-log `from`/`to` filters are calendar days in the display timezone. IDs are integers. Scores are decimals with 2 places (`numeric(6,2)`); percentages 0–100 with 1 place.
 - Every write that matters goes to `audit_logs` via `App\Services\AuditLogger`.
 - Authorization: role middleware (`role:admin|teacher|student`) for coarse checks, **Policies** for ownership (teacher owns course; student enrolled; student owns submission). Policy before validation.
-- Rate limits: login 5/min per email+IP, password reset 3/min, uploads 10/min per user, AI drafts 20/hour per teacher.
+- Rate limits: login 5/min per email+IP, password reset 3/min, uploads 10/min per user, AI drafts 20/hour per teacher, search 60/min per user.
 
 ### Backend layout
 
@@ -70,7 +70,7 @@ app/
   Policies/
   Services/         AuthService, AccountService (profile, password, sessions), DashboardService, CourseService, AssignmentService, SubmissionService, GradingService,
                     ReceiptService, AuditLogger, ReportService, SettingsService, EnrollmentService, AnnouncementService,
-                    ReferenceDocumentService, AdminUserService, UserProvisioner (account for someone else + reset link)
+                    ReferenceDocumentService, AdminUserService, UserProvisioner (account for someone else + reset link), SearchService (command palette)
   Services/Similarity/  TextNormalizer, Winnowing (fingerprints), SimilarityEngine (pure: scores, passages), DocumentIndexer (extract + store fingerprints),
                     SimilarityService (SQL candidate search, matches, flags, review), SimilarityOverview (summary, pair lists, compare view, review queue)
   Services/Extraction/  TextExtractor (pdf, docx, txt, code files)
@@ -80,7 +80,7 @@ app/
   Console/Commands/ SendDeadlineReminders (hourly), CloseDueAssignments (15 min), PublishScheduledAssignments (5 min); schedule in routes/console.php
   Exceptions/       BusinessRuleException(code, message, status), ApiExceptionRenderer (envelope for every error)
   Support/          ApiResponse, UserAgent, CsvReader (streamed CSV import), helpers
-routes/api.php      requires routes/api/{auth,admin,courses,assignments,submissions,similarity,me}.php
+routes/api.php      requires routes/api/{auth,admin,courses,assignments,submissions,similarity,me,search}.php
 ```
 
 ## 4. Data model (PostgreSQL)
@@ -144,6 +144,8 @@ All tables have `id bigint`, `created_at`, `updated_at` unless noted. FKs `casca
 ## 7. Endpoints (v1)
 
 Auth & me: `POST auth/register`, `POST auth/login`, `POST auth/logout`, `GET auth/me`, `POST auth/forgot-password`, `POST auth/reset-password`, `PUT me/profile`, `PUT me/password`, `GET me/sessions`, `DELETE me/sessions/{id}`, `DELETE me/sessions` (others), `GET me/notifications`, `POST me/notifications/read` (ids or all), `GET me/dashboard` (role-shaped; student `stats.missing` excludes late joiners; admin `queue.oldest_waiting_seconds` + `queue.stale` (> 120 s = worker not running)), `GET me/submissions` (student; paginated; filters `course_id`, `status` (submitted|graded|returned|missing|not_required, multi), `search` (title, course code/title); sort `due_at` (default, desc) | `last_submitted_at` | `title`; rows `{assignment{id,title,due_at,closes_at,max_points,status}, course{id,code,title}, submission_id, status, versions_count, last_submitted_at, is_late, late_days, released, final_score (only when released), current_version{id,version_no,receipt_code,submitted_at}|null}`; one row per visible assignment of every enrolled course (archived included) that has a submission or is over), `GET me/grades` (student; not paginated; `[{course{id,code,title,term,is_archived}, assignments[{id,title,due_at,max_points,status: graded|awaiting|missing|not_required|upcoming, final_score, released_at}], total{earned,possible,percent}}]`, active courses first).
+
+Search (routes/api/search.php, signed in, 60/min): `GET search?q=` (2–100 chars, else 422 `validation`; ILIKE substring with `%`, `_`, `\` matched literally) → `{query, groups[{key, label, items[{id, title, subtitle, url}]}]}`, max 5 items per group, empty groups left out. Role-scoped: student `courses` (enrolled; code/title) + `assignments` (visible to students in enrolled courses); teacher `courses` (own) + `assignments` (own courses, every status) + `students` (enrolled in own courses; name/email/student_no; url `/courses/{firstSharedCourseId}/students?s_search={student_no or email}` (the roster table's prefixed search param)); admin `courses` + `users` (url `/admin/users?user={id}`) + `assignments` (all). One query per group (course eager-loaded). Course url `/courses/{id}`, assignment url `/assignments/{id}`.
 
 Public: `GET app-config` → `{app_name, institution_name, ai_available, max_upload_mb, default_max_file_mb, default_allowed_extensions, supported_extensions, display_timezone}`. Receipts (`GET receipts/{code}`, `GET versions/{id}/receipt`) include `institution`.
 
