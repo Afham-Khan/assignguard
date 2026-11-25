@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Services\Extraction\TextExtractor;
+use App\Services\SettingsService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -33,11 +34,20 @@ class UpdateSettingsRequest extends FormRequest
             'default_allowed_extensions' => ['sometimes', 'array', 'min:1'],
             'default_allowed_extensions.*' => ['string', 'distinct', Rule::in(TextExtractor::supportedExtensions())],
             'max_upload_mb' => ['sometimes', 'integer', 'between:1,25'],
-            'default_max_file_mb' => ['sometimes', 'integer', 'between:1,50'],
+            'default_max_file_mb' => ['sometimes', 'integer', 'between:1,25', fn ($attribute, $value, $fail) => $this->exceedsMaxUpload((int) $value) && $fail('The default file limit cannot be above the maximum upload size.')],
             'default_similarity_threshold' => ['sometimes', 'integer', 'between:10,95'],
             'ai_enabled' => ['sometimes', 'boolean'],
             'institution_name' => ['sometimes', 'string', 'min:2', 'max:120'],
         ];
+    }
+
+    private function exceedsMaxUpload(int $value): bool
+    {
+        $max = $this->filled('max_upload_mb') && is_numeric($this->max_upload_mb)
+            ? (int) $this->max_upload_mb
+            : (int) app(SettingsService::class)->get('max_upload_mb');
+
+        return $value > $max;
     }
 
     public function messages(): array

@@ -245,7 +245,7 @@ class SubmissionService
      * @param  list<int>  $submissionIds
      * @return array<int, int> submission id => match id
      */
-    private function topOpenMatchIds(array $submissionIds): array
+    public function topOpenMatchIds(array $submissionIds): array
     {
         if ($submissionIds === []) {
             return [];

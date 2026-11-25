@@ -73,6 +73,10 @@ class SubmissionController extends Controller
 
         $submission->load(['assignment.course', 'assignment.rubric', 'student', 'currentVersion', 'versions', 'rubricScores']);
 
+        if ($request->user()->hasRole('teacher', 'admin')) {
+            $submission->setAttribute('top_match_id', $this->submissions->topOpenMatchIds([$submission->id])[$submission->id] ?? null);
+        }
+
         return ApiResponse::ok(new SubmissionResource($submission));
     }
 

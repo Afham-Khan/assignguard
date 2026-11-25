@@ -160,7 +160,7 @@ class SimilarityOverview
      *
      * @return list<array{status: string, from: ?string, note: ?string, reviewer: ?array{id: int, name: string}, at: ?string}>
      */
-    private function history(SimilarityMatch $match): array
+    public function history(SimilarityMatch $match): array
     {
         return AuditLog::query()
             ->where('action', 'similarity.reviewed')

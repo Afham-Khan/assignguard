@@ -209,9 +209,23 @@ class AdminReportsTest extends TestCase
     {
         $this->signIn($this->admin);
 
-        $this->putJson('/api/v1/admin/settings', ['default_max_file_mb' => '12'])->assertOk()
-            ->assertJsonPath('data.values.default_max_file_mb', 12);
+        $this->putJson('/api/v1/admin/settings', ['default_max_file_mb' => '9'])->assertOk()
+            ->assertJsonPath('data.values.default_max_file_mb', 9);
         $this->assertApiError($this->putJson('/api/v1/admin/settings', ['default_max_file_mb' => 0]), 422, 'validation')
             ->assertJsonValidationErrors('default_max_file_mb');
+    }
+
+    public function test_default_file_limit_cannot_exceed_max_upload(): void
+    {
+        $this->signIn($this->admin);
+
+        $this->putJson('/api/v1/admin/settings', ['max_upload_mb' => 10, 'default_max_file_mb' => 10])->assertOk();
+        $this->assertApiError($this->putJson('/api/v1/admin/settings', ['default_max_file_mb' => 11]), 422, 'validation')
+            ->assertJsonValidationErrors('default_max_file_mb');
+        $this->assertApiError($this->putJson('/api/v1/admin/settings', ['max_upload_mb' => 5, 'default_max_file_mb' => 8]), 422, 'validation')
+            ->assertJsonValidationErrors('default_max_file_mb');
+        $this->assertApiError($this->putJson('/api/v1/admin/settings', ['default_max_file_mb' => 26]), 422, 'validation')
+            ->assertJsonValidationErrors('default_max_file_mb');
+        $this->putJson('/api/v1/admin/settings', ['max_upload_mb' => 20, 'default_max_file_mb' => 20])->assertOk();
     }
 }
