@@ -19,6 +19,11 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="APP_NAME" value="AssignGuard" force="true"/>
+        <env name="APP_URL" value="http://127.0.0.1:8010" force="true"/>
+        <env name="FRONTEND_URL" value="http://localhost:5180" force="true"/>
+        <env name="SANCTUM_STATEFUL_DOMAINS" value="localhost:5180,127.0.0.1:5180" force="true"/>
+        <env name="SESSION_DOMAIN" value="" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
