@@ -3,6 +3,8 @@
 namespace App\Notifications;
 
 use App\Models\Assignment;
+use App\Notifications\Concerns\BrandedMail;
+use App\Support\Display;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -10,7 +12,7 @@ use Illuminate\Notifications\Notification;
 
 class AssignmentPublished extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use BrandedMail, Queueable;
 
     public function __construct(public readonly Assignment $assignment)
     {
@@ -26,14 +28,15 @@ class AssignmentPublished extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $assignment = $this->assignment->loadMissing('course');
-        $due = $assignment->due_at?->timezone(config('app.timezone'))->format('D j M Y, H:i');
+        $due = Display::dateTimeLong($assignment->due_at);
 
-        return (new MailMessage)
+        return $this->mailMessage()
             ->subject("New assignment in {$assignment->course->code}: {$assignment->title}")
             ->greeting("Hello {$notifiable->name},")
-            ->line("{$assignment->course->code} {$assignment->course->title} has a new assignment: {$assignment->title}.")
-            ->line("Due: {$due} (UTC).")
-            ->action('Open assignment', $this->url());
+            ->line("{$assignment->course->code} {$assignment->course->title} has a new assignment: **{$assignment->title}**.")
+            ->lineIf($due !== null, "Due: {$due}.")
+            ->action('Open assignment', Display::frontendUrl($this->path()))
+            ->line('You can read the brief, download any handouts and submit from the assignment page.');
     }
 
     /** @return array<string, mixed> */
@@ -44,17 +47,17 @@ class AssignmentPublished extends Notification implements ShouldQueue
         return [
             'type' => 'assignment-published',
             'title' => "New assignment: {$assignment->title}",
-            'body' => "{$assignment->course->code} · due ".$assignment->due_at?->toIso8601ZuluString(),
+            'body' => $assignment->course->code.($assignment->due_at ? ' · Due '.Display::dateTime($assignment->due_at) : ''),
             'assignment_id' => $assignment->id,
             'course_id' => $assignment->course_id,
             'course_code' => $assignment->course->code,
             'due_at' => $assignment->due_at?->toIso8601ZuluString(),
-            'url' => "/assignments/{$assignment->id}",
+            'url' => $this->path(),
         ];
     }
 
-    private function url(): string
+    private function path(): string
     {
-        return rtrim(config('app.frontend_url'), '/')."/assignments/{$this->assignment->id}";
+        return "/assignments/{$this->assignment->id}";
     }
 }

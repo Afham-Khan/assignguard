@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Exceptions\BusinessRuleException;
+use App\Models\Assignment;
 use App\Models\Course;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 class CourseService
 {
@@ -15,7 +17,8 @@ class CourseService
     public function __construct(private readonly AuditLogger $audit) {}
 
     /**
-     * Teacher: own courses. Student: enrolled courses. Admin: every course.
+     * Teacher: own courses. Student: enrolled courses (archived ones with archived=all|true), each with
+     * next_due. Admin: every course.
      *
      * @param  array{search?: ?string, term?: ?string, teacher_id?: ?int, archived?: ?string, sort?: ?string, direction?: ?string}  $filters
      */
@@ -24,7 +27,7 @@ class CourseService
         $sort = $filters['sort'] ?? 'created_at';
         $direction = $filters['direction'] ?? ($sort === 'created_at' ? 'desc' : 'asc');
 
-        return Course::query()
+        $page = Course::query()
             ->visibleTo($viewer)
             ->with('teacher')
             ->withCount($this->counts($viewer))
@@ -35,6 +38,51 @@ class CourseService
             ->orderBy($sort, $direction)
             ->orderBy('id')
             ->paginate($perPage);
+
+        if ($viewer->isStudent()) {
+            $this->attachNextDue($page->getCollection(), $viewer);
+        }
+
+        return $page;
+    }
+
+    /**
+     * Per course, the visible assignment that is still accepting files with the earliest due date — one
+     * DISTINCT ON query for the whole page — plus whether this student has already submitted it.
+     *
+     * @param  Collection<int, Course>  $courses
+     */
+    private function attachNextDue(Collection $courses, User $student): void
+    {
+        $next = Assignment::query()
+            ->selectRaw('DISTINCT ON (assignments.course_id) assignments.*')
+            ->whereIn('course_id', $courses->modelKeys())
+            ->open()
+            ->withExists(['submissions as submitted' => fn (Builder $q) => $q->where('student_id', $student->id)->where('attempts', '>', 0)])
+            ->orderBy('course_id')
+            ->orderBy('due_at')
+            ->orderBy('id')
+            ->get()
+            ->keyBy('course_id');
+
+        $courses->each(fn (Course $course) => $course->setRelation('nextDue', $next->get($course->id)));
+    }
+
+    /**
+     * Terms of every course visible to the viewer (archived included), most recently used first.
+     *
+     * @return list<string>
+     */
+    public function terms(User $viewer): array
+    {
+        return Course::query()
+            ->visibleTo($viewer)
+            ->whereNotNull('term')
+            ->groupBy('term')
+            ->orderByRaw('MAX(created_at) DESC')
+            ->orderBy('term')
+            ->pluck('term')
+            ->all();
     }
 
     public function detail(Course $course, User $viewer): Course
@@ -129,7 +177,7 @@ class CourseService
         return [
             'students',
             'assignments',
-            'submissions as pending_grading_count' => fn (Builder $q) => $q->whereNull('submissions.graded_at'),
+            'submissions as pending_grading_count' => fn (Builder $q) => $q->awaitingGrading(),
         ];
     }
 

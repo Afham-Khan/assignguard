@@ -12,6 +12,7 @@ use App\Models\SubmissionVersion;
 use App\Models\User;
 use App\Services\Similarity\SimilarityOverview;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,6 +22,8 @@ use Illuminate\Support\Facades\DB;
 class DashboardService
 {
     private const LIST_LIMIT = 5;
+
+    private const STALE_QUEUE_SECONDS = 120;
 
     public function __construct(
         private readonly ReportService $reports,
@@ -47,11 +50,17 @@ class DashboardService
         $stats = $this->reports->stats();
         $stats['recent_audit_events'] = AuditLogResource::collection($stats['recent_audit_events'])->resolve(request());
 
+        // Jobs due now that no worker has picked up. Older than STALE_QUEUE_SECONDS = the worker is not running.
+        $oldestDue = DB::table('jobs')->whereNull('reserved_at')->where('available_at', '<=', now()->getTimestamp())->min('available_at');
+        $oldestWaiting = $oldestDue !== null ? max(0, now()->getTimestamp() - (int) $oldestDue) : null;
+
         return [
             'role' => 'admin',
             ...$stats,
             'queue' => [
                 'waiting_jobs' => DB::table('jobs')->count(),
+                'oldest_waiting_seconds' => $oldestWaiting,
+                'stale' => $oldestWaiting !== null && $oldestWaiting > self::STALE_QUEUE_SECONDS,
                 'failed_jobs' => DB::table('failed_jobs')->count(),
                 'similarity_pending' => Submission::query()
                     ->whereIn('similarity_status', [SimilarityStatus::Pending->value, SimilarityStatus::Processing->value])
@@ -67,7 +76,7 @@ class DashboardService
     {
         $ownSubmissions = fn (Builder $q) => $q->whereHas('assignment.course', fn (Builder $c) => $c->where('teacher_id', $user->id));
 
-        $toGrade = Submission::query()->where($ownSubmissions)->whereNotNull('current_version_id')->ungraded();
+        $toGrade = Submission::query()->where($ownSubmissions)->awaitingGrading();
         $queue = $this->similarity->reviewQueue($user, [], self::LIST_LIMIT);
 
         $courses = Course::query()
@@ -204,6 +213,7 @@ class DashboardService
                 'submitted' => Submission::query()->where($submittedHere)->count(),
                 'average' => $average !== null ? round((float) $average, 1) : null,
                 'upcoming_count' => (clone $open)->whereDoesntHave('submissions', $submittedHere)->count(),
+                'missing' => $this->missingCount($user, $courseIds, $submittedHere),
             ],
             'due_soon' => $dueSoon->map(fn (Assignment $a) => [
                 'id' => $a->id,
@@ -231,6 +241,26 @@ class DashboardService
                 'course' => ['id' => $v->submission->assignment->course->id, 'code' => $v->submission->assignment->course->code],
             ]),
         ];
+    }
+
+    /**
+     * Visible assignments that are over (closed or past late_until ?? due_at) with nothing uploaded. Late
+     * joiners are excluded: an assignment that closed before the student joined is not_required.
+     *
+     * @param  Collection<int, int>  $courseIds
+     */
+    private function missingCount(User $user, $courseIds, \Closure $submittedHere): int
+    {
+        return Assignment::query()
+            ->join('course_student', fn ($j) => $j->on('course_student.course_id', '=', 'assignments.course_id')
+                ->where('course_student.student_id', $user->id))
+            ->whereIn('assignments.course_id', $courseIds)
+            ->visibleToStudents()
+            ->where(fn (Builder $q) => $q->where('assignments.status', 'closed')
+                ->orWhereRaw('COALESCE(assignments.late_until, assignments.due_at) < ?', [now()]))
+            ->whereRaw('COALESCE(assignments.late_until, assignments.due_at) >= course_student.joined_at')
+            ->whereDoesntHave('submissions', $submittedHere)
+            ->count();
     }
 
     /** @return array<string, mixed> */

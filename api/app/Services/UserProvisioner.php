@@ -4,12 +4,13 @@ namespace App\Services;
 
 use App\Enums\Role;
 use App\Models\User;
+use App\Notifications\PasswordLink;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 
 /**
  * Creates accounts on someone else's behalf (admin, teacher CSV import).
- * The account gets an unguessable random password and the owner receives a password-reset link to choose their own.
+ * The account gets an unguessable random password and the owner receives a queued "set your password" link.
  */
 class UserProvisioner
 {
@@ -34,7 +35,8 @@ class UserProvisioner
 
         $this->audit->log('user.created', $user, ['role' => $role->value, 'via' => $via]);
 
-        $this->sendResetLink($user);
+        // Queued (PasswordLink is ShouldQueue + afterCommit): imports of many rows do not wait on SMTP.
+        $user->notify(new PasswordLink(Password::broker()->createToken($user), newAccount: true));
 
         return $user;
     }

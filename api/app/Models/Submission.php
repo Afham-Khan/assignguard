@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'assignment_id', 'student_id', 'status', 'attempts', 'current_version_id', 'first_submitted_at',
     'last_submitted_at', 'is_late', 'late_days', 'similarity_status', 'similarity_score', 'flagged',
+    'flag_notified_at',
     'raw_score', 'penalty', 'final_score', 'feedback', 'feedback_source', 'graded_by', 'graded_at', 'released_at',
 ])]
 class Submission extends Model
@@ -34,6 +35,7 @@ class Submission extends Model
             'late_days' => 'integer',
             'is_late' => 'boolean',
             'flagged' => 'boolean',
+            'flag_notified_at' => 'datetime',
             'similarity_score' => 'decimal:1',
             'raw_score' => 'decimal:2',
             'penalty' => 'decimal:2',
@@ -95,6 +97,17 @@ class Submission extends Model
     protected function flagged(Builder $query): void
     {
         $query->where('flagged', true);
+    }
+
+    /**
+     * "To grade": the student has uploaded a file (current version) and it is not graded yet. Used by the
+     * teacher dashboard (to_grade) and course cards (pending_grading_count).
+     */
+    #[Scope]
+    protected function awaitingGrading(Builder $query): void
+    {
+        $query->whereNotNull($query->qualifyColumn('current_version_id'))
+            ->where($query->qualifyColumn('status'), SubmissionStatus::Submitted->value);
     }
 
     #[Scope]

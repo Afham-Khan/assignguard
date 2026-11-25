@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Submissions;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Submissions\ListRosterRequest;
 use App\Http\Requests\Submissions\SubmitRequest;
 use App\Http\Resources\RosterRowResource;
 use App\Http\Resources\SubmissionResource;
@@ -13,26 +14,16 @@ use App\Services\SubmissionService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class SubmissionController extends Controller
 {
     public function __construct(private readonly SubmissionService $submissions) {}
 
     /** Teacher/admin: every student on the roster, missing ones included. */
-    public function index(Request $request, Assignment $assignment): JsonResponse
+    public function index(ListRosterRequest $request, Assignment $assignment): JsonResponse
     {
-        $this->authorize('viewSubmissions', $assignment);
-
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', Rule::in(['submitted', 'graded', 'returned', 'missing'])],
-            'sort' => ['nullable', Rule::in(['name', 'submitted_at', 'similarity', 'score'])],
-            'direction' => ['nullable', Rule::in(['asc', 'desc'])],
-        ]);
-
         $page = $this->submissions->roster($assignment, [
-            ...$filters,
+            ...$request->validated(),
             'flagged' => $request->boolean('flagged'),
             'late' => $request->boolean('late'),
         ], $this->perPage($request));
@@ -81,6 +72,10 @@ class SubmissionController extends Controller
         $this->authorize('view', $submission);
 
         $submission->load(['assignment.course', 'assignment.rubric', 'student', 'currentVersion', 'versions', 'rubricScores']);
+
+        if ($request->user()->hasRole('teacher', 'admin')) {
+            $submission->setAttribute('top_match_id', $this->submissions->topOpenMatchIds([$submission->id])[$submission->id] ?? null);
+        }
 
         return ApiResponse::ok(new SubmissionResource($submission));
     }

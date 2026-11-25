@@ -17,7 +17,7 @@ class NotificationController extends Controller
 
         $notifications = $user->notifications()
             ->when($request->boolean('unread'), fn ($q) => $q->whereNull('read_at'))
-            ->paginate($this->perPage($request, 10));
+            ->paginate($this->perPageBetween($request, 10));
 
         return ApiResponse::paginated($notifications, NotificationResource::class, extraMeta: [
             'unread_count' => $user->unreadNotifications()->count(),

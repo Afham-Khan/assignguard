@@ -14,11 +14,29 @@ class ListUsersRequest extends ListRequest
         return AdminUserService::SORTABLE;
     }
 
+    protected function listFilters(): array
+    {
+        return ['role'];
+    }
+
+    protected function booleanFilters(): array
+    {
+        return ['active'];
+    }
+
     protected function filters(): array
     {
         return [
-            'role' => ['nullable', Rule::enum(Role::class)],
+            'role' => ['nullable', 'array', Rule::in(Role::values())],
             'active' => ['nullable', 'boolean'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            ...parent::messages(),
+            'role.in' => 'Role must be admin, teacher or student.',
         ];
     }
 

@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\AssignmentStatus;
 use App\Models\Assignment;
 use App\Models\Course;
 use App\Models\Submission;
@@ -17,8 +16,9 @@ class GradebookService
 
     public function matrix(Course $course): array
     {
+        // Only what students can see: drafts and scheduled (publish_at in the future) assignments stay out.
         $assignments = $course->assignments()
-            ->where('status', '!=', AssignmentStatus::Draft->value)
+            ->visibleToStudents()
             ->orderByRaw('due_at ASC NULLS LAST')
             ->orderBy('id')
             ->get();
@@ -31,7 +31,7 @@ class GradebookService
 
         $rows = $students->map(function ($student) use ($assignments, $submissions) {
             $mine = $submissions->get($student->id, collect());
-            $cells = $assignments->map(fn (Assignment $a) => $this->cell($a, $mine->get($a->id)))->values();
+            $cells = $assignments->map(fn (Assignment $a) => $this->cell($a, $mine->get($a->id), $student->pivot->joined_at))->values();
 
             $earned = $cells->whereNotNull('final_score')->sum('final_score');
             $possible = $cells->whereNotNull('final_score')->sum('max_points');
@@ -111,16 +111,23 @@ class GradebookService
 
         $maxPoints = max((float) $assignment->max_points, 0.01);
 
+        // Enrolled students with no submission; those who joined after it closed are not_required, not missing.
+        $withoutSubmission = DB::table('course_student')
+            ->where('course_student.course_id', $assignment->course_id)
+            ->whereNotExists(fn ($q) => $q->from('submissions')
+                ->whereColumn('submissions.student_id', 'course_student.student_id')
+                ->where('submissions.assignment_id', $assignment->id));
+        $notRequired = $assignment->closesAt()
+            ? (clone $withoutSubmission)->where('course_student.joined_at', '>', $assignment->closesAt())->count()
+            : 0;
+
         return [
             'enrolled' => $enrolled,
             'submitted' => (int) $totals->submitted,
             'on_time' => (int) $totals->submitted - (int) $totals->late,
             'late' => (int) $totals->late,
-            'missing' => max(0, $enrolled - (int) DB::table('submissions')
-                ->join('course_student', fn ($j) => $j->on('course_student.student_id', '=', 'submissions.student_id')
-                    ->where('course_student.course_id', $assignment->course_id))
-                ->where('assignment_id', $assignment->id)
-                ->count()),
+            'missing' => $withoutSubmission->count() - $notRequired,
+            'not_required' => $notRequired,
             'graded' => (int) $totals->graded,
             'released' => (int) $totals->released,
             'flagged' => (int) $totals->flagged,
@@ -148,11 +155,13 @@ class GradebookService
         ])->all();
     }
 
-    private function cell(Assignment $assignment, ?Submission $submission): array
+    private function cell(Assignment $assignment, ?Submission $submission, ?string $joinedAt): array
     {
         $status = match (true) {
-            $submission === null => $assignment->closesAt()?->isPast() || $assignment->status === AssignmentStatus::Closed ? 'missing' : 'pending',
-            default => $submission->status->value,
+            $submission !== null => $submission->status->value,
+            ! $assignment->isOver() => 'pending',
+            $assignment->isRequiredFor($joinedAt) => 'missing',
+            default => 'not_required',
         };
 
         return [

@@ -11,6 +11,7 @@ use App\Models\SimilarityMatch;
 use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AdminReportsTest extends TestCase
@@ -126,6 +127,9 @@ class AdminReportsTest extends TestCase
         $this->getJson('/api/v1/admin/audit-logs?subject_type=User')->assertJsonPath('meta.total', 1);
         $this->getJson('/api/v1/admin/audit-logs?from='.now()->subDay()->toDateString())->assertJsonPath('meta.total', 2);
         $this->getJson('/api/v1/admin/audit-logs?to='.now()->subDays(2)->toDateString())->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/v1/admin/audit-logs?actor=sana')->assertJsonPath('meta.total', 2);
+        $this->getJson('/api/v1/admin/audit-logs?actor='.urlencode($this->admin->email))->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/v1/admin/audit-logs?actor=nobody')->assertJsonPath('meta.total', 0);
 
         $this->assertApiError($this->getJson('/api/v1/admin/audit-logs?subject_type=Password&action=DROP%25'), 422, 'validation')
             ->assertJsonValidationErrors(['subject_type', 'action']);
@@ -169,5 +173,59 @@ class AdminReportsTest extends TestCase
 
         $this->signIn(User::factory()->teacher()->create());
         $this->assertApiError($this->putJson('/api/v1/admin/settings', ['max_upload_mb' => 5]), 403, 'forbidden');
+    }
+
+    public function test_audit_date_filters_are_days_in_the_display_timezone(): void
+    {
+        config(['app.display_timezone' => 'Asia/Karachi']);
+        // 20:30 UTC on 1 Nov is already 2 Nov in Karachi (UTC+5).
+        AuditLog::factory()->create(['action' => 'auth.login', 'created_at' => '2026-11-01 20:30:00']);
+        AuditLog::factory()->create(['action' => 'auth.login', 'created_at' => '2026-11-01 18:30:00']);
+        $this->signIn($this->admin);
+
+        $this->getJson('/api/v1/admin/audit-logs?from=2026-11-02&to=2026-11-02')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/v1/admin/audit-logs?from=2026-11-01&to=2026-11-01')->assertOk()->assertJsonPath('meta.total', 1);
+    }
+
+    public function test_dashboard_reports_how_long_the_oldest_job_has_waited(): void
+    {
+        $this->signIn($this->admin);
+        $this->getJson('/api/v1/me/dashboard')->assertOk()
+            ->assertJsonPath('data.queue.oldest_waiting_seconds', null)
+            ->assertJsonPath('data.queue.stale', false);
+
+        DB::table('jobs')->insert([
+            ['queue' => 'default', 'payload' => '{}', 'attempts' => 0, 'reserved_at' => null, 'available_at' => now()->subMinutes(5)->getTimestamp(), 'created_at' => now()->subMinutes(5)->getTimestamp()],
+            ['queue' => 'default', 'payload' => '{}', 'attempts' => 0, 'reserved_at' => null, 'available_at' => now()->addHour()->getTimestamp(), 'created_at' => now()->getTimestamp()],
+        ]);
+
+        $queue = $this->getJson('/api/v1/me/dashboard')->assertOk()->json('data.queue');
+        $this->assertSame(2, $queue['waiting_jobs']);
+        $this->assertGreaterThanOrEqual(300, $queue['oldest_waiting_seconds']);
+        $this->assertTrue($queue['stale']);
+    }
+
+    public function test_settings_accept_a_default_file_limit(): void
+    {
+        $this->signIn($this->admin);
+
+        $this->putJson('/api/v1/admin/settings', ['default_max_file_mb' => '9'])->assertOk()
+            ->assertJsonPath('data.values.default_max_file_mb', 9);
+        $this->assertApiError($this->putJson('/api/v1/admin/settings', ['default_max_file_mb' => 0]), 422, 'validation')
+            ->assertJsonValidationErrors('default_max_file_mb');
+    }
+
+    public function test_default_file_limit_cannot_exceed_max_upload(): void
+    {
+        $this->signIn($this->admin);
+
+        $this->putJson('/api/v1/admin/settings', ['max_upload_mb' => 10, 'default_max_file_mb' => 10])->assertOk();
+        $this->assertApiError($this->putJson('/api/v1/admin/settings', ['default_max_file_mb' => 11]), 422, 'validation')
+            ->assertJsonValidationErrors('default_max_file_mb');
+        $this->assertApiError($this->putJson('/api/v1/admin/settings', ['max_upload_mb' => 5, 'default_max_file_mb' => 8]), 422, 'validation')
+            ->assertJsonValidationErrors('default_max_file_mb');
+        $this->assertApiError($this->putJson('/api/v1/admin/settings', ['default_max_file_mb' => 26]), 422, 'validation')
+            ->assertJsonValidationErrors('default_max_file_mb');
+        $this->putJson('/api/v1/admin/settings', ['max_upload_mb' => 20, 'default_max_file_mb' => 20])->assertOk();
     }
 }

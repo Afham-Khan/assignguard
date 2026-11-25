@@ -65,7 +65,7 @@ class AssignmentService
     {
         $assignment = $course->assignments()->create([
             'allowed_extensions' => $this->settings->get('default_allowed_extensions'),
-            'max_file_mb' => min(10, (int) $this->settings->get('max_upload_mb')),
+            'max_file_mb' => $this->settings->defaultMaxFileMb(),
             'similarity_threshold' => (int) $this->settings->get('default_similarity_threshold'),
             ...$data,
             'status' => AssignmentStatus::Draft,

@@ -22,7 +22,7 @@ class AdminUserService
     ) {}
 
     /**
-     * @param  array{search?: ?string, role?: ?string, active?: ?bool, sort?: ?string, direction?: ?string}  $filters
+     * @param  array{search?: ?string, role?: list<string>|null, active?: ?bool, sort?: ?string, direction?: ?string}  $filters
      */
     public function paginate(array $filters, int $perPage): LengthAwarePaginator
     {
@@ -30,7 +30,7 @@ class AdminUserService
 
         return User::query()
             ->search($filters['search'] ?? null)
-            ->when($filters['role'] ?? null, fn (Builder $q, string $role) => $q->withRole(Role::from($role)))
+            ->when($filters['role'] ?? null, fn (Builder $q, array $roles) => $q->whereIn('role', $roles))
             ->when(isset($filters['active']), fn (Builder $q) => $q->where('is_active', $filters['active']))
             ->orderBy($sort, $filters['direction'] ?? ($sort === 'name' || $sort === 'email' ? 'asc' : 'desc'))
             ->orderBy('id')

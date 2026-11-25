@@ -8,6 +8,8 @@ use App\Models\SubmissionVersion;
 /** Tamper-evident receipts: every version has a receipt code + SHA-256 that anyone can verify publicly. */
 class ReceiptService
 {
+    public function __construct(private readonly SettingsService $settings) {}
+
     /** Full receipt for the owner student, the course teacher or an admin. */
     public function receiptFor(SubmissionVersion $version): array
     {
@@ -33,6 +35,7 @@ class ReceiptService
                 'title' => $assignment->title,
                 'due_at' => $assignment->due_at?->toIso8601ZuluString(),
             ],
+            'institution' => $this->settings->get('institution_name'),
             'verify_url' => rtrim(config('app.frontend_url'), '/')."/verify/{$version->receipt_code}",
         ];
     }
@@ -60,6 +63,7 @@ class ReceiptService
             'student_initials' => $version->submission->student->initials(),
             'course' => ['code' => $assignment->course->code, 'title' => $assignment->course->title],
             'assignment' => ['title' => $assignment->title],
+            'institution' => $this->settings->get('institution_name'),
         ];
     }
 }

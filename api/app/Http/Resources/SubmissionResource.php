@@ -48,6 +48,7 @@ class SubmissionResource extends JsonResource
                 'graded_at' => $this->graded_at?->toIso8601ZuluString(),
                 'released_at' => $this->released_at?->toIso8601ZuluString(),
             ]),
+            'top_match_id' => $this->whenHas('top_match_id'),
             'is_released' => $this->isReleased(),
             'current_version' => new SubmissionVersionResource($this->whenLoaded('currentVersion')),
             'versions' => SubmissionVersionResource::collection($this->whenLoaded('versions')),

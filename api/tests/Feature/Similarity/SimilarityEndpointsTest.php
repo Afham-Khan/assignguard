@@ -163,6 +163,41 @@ class SimilarityEndpointsTest extends TestCase
         Notification::assertSentToTimes($this->teacher, HighSimilarityDetected::class, 2);
     }
 
+    public function test_review_response_includes_history(): void
+    {
+        $this->signIn($this->teacher);
+        $match = $this->match();
+
+        $this->putJson("/api/v1/similarity/{$match->id}/review", ['status' => 'confirmed', 'note' => 'Same sentences.'])
+            ->assertOk()
+            ->assertJsonCount(1, 'data.history')
+            ->assertJsonPath('data.history.0.status', 'confirmed')
+            ->assertJsonPath('data.history.0.note', 'Same sentences.')
+            ->assertJsonPath('data.history.0.reviewer.id', $this->teacher->id);
+
+        $this->putJson("/api/v1/similarity/{$match->id}/review", ['status' => 'dismissed'])
+            ->assertOk()
+            ->assertJsonCount(2, 'data.history')
+            ->assertJsonPath('data.history.0.status', 'dismissed')
+            ->assertJsonPath('data.history.0.from', 'confirmed');
+    }
+
+    public function test_submission_detail_exposes_top_match_to_staff_only(): void
+    {
+        $match = $this->match();
+        $url = "/api/v1/submissions/{$this->copy->id}";
+
+        $this->signIn($this->teacher);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.top_match_id', $match->id);
+        $this->getJson("/api/v1/submissions/{$this->original->id}")->assertOk()->assertJsonPath('data.top_match_id', null);
+
+        $this->putJson("/api/v1/similarity/{$match->id}/review", ['status' => 'dismissed'])->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.top_match_id', null);
+
+        $this->signIn($this->copy->student);
+        $this->getJson($url)->assertOk()->assertJsonMissingPath('data.top_match_id');
+    }
+
     public function test_review_validation(): void
     {
         $this->signIn($this->teacher);
@@ -233,5 +268,45 @@ class SimilarityEndpointsTest extends TestCase
 
         $this->assertSame(MatchReview::Confirmed, $match->fresh()->review_status);
         $this->assertSame($match->id, SimilarityMatch::sole()->id);
+    }
+
+    public function test_match_detail_includes_review_history_newest_first(): void
+    {
+        $this->signIn($this->teacher);
+        $match = $this->match();
+        $this->getJson("/api/v1/similarity/{$match->id}")->assertOk()->assertJsonPath('data.history', []);
+
+        $this->putJson("/api/v1/similarity/{$match->id}/review", ['status' => 'dismissed', 'note' => 'Shared lecture notes.'])->assertOk();
+        $this->travel(1)->minutes();
+        $this->putJson("/api/v1/similarity/{$match->id}/review", ['status' => 'confirmed', 'note' => 'Same sentences.'])->assertOk();
+
+        $this->getJson("/api/v1/similarity/{$match->id}")->assertOk()
+            ->assertJsonCount(2, 'data.history')
+            ->assertJsonPath('data.history.0.status', 'confirmed')
+            ->assertJsonPath('data.history.0.from', 'dismissed')
+            ->assertJsonPath('data.history.0.note', 'Same sentences.')
+            ->assertJsonPath('data.history.0.reviewer', ['id' => $this->teacher->id, 'name' => $this->teacher->name])
+            ->assertJsonPath('data.history.1.status', 'dismissed')
+            ->assertJsonPath('data.history.1.note', 'Shared lecture notes.')
+            ->assertJsonStructure(['data' => ['history' => [['status', 'from', 'note', 'reviewer', 'at']]]]);
+    }
+
+    public function test_roster_rows_link_to_their_strongest_open_match(): void
+    {
+        $this->signIn($this->teacher);
+        $match = $this->match();
+        $url = "/api/v1/assignments/{$this->assignment->id}/submissions";
+
+        $rows = collect($this->getJson($url)->assertOk()->json('data'))->keyBy('submission.id');
+        $this->assertSame($match->id, $rows[$this->copy->id]['top_match_id']);
+        $this->assertSame($match->id, $rows[$this->source->id]['top_match_id']);
+        $this->assertNull($rows[$this->original->id]['top_match_id']);
+
+        $this->putJson("/api/v1/similarity/{$match->id}/review", ['status' => 'dismissed'])->assertOk();
+        $rows = collect($this->getJson($url)->json('data'))->keyBy('submission.id');
+        $this->assertNull($rows[$this->copy->id]['top_match_id'], 'dismissed matches are not offered');
+
+        $this->getJson("{$url}?flagged=true")->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson("{$url}?flagged=false")->assertOk()->assertJsonPath('meta.total', 3);
     }
 }

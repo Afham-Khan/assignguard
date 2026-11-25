@@ -11,6 +11,7 @@ class SettingsService
     public const DEFAULTS = [
         'default_allowed_extensions' => ['pdf', 'docx', 'txt'],
         'max_upload_mb' => 10,
+        'default_max_file_mb' => 10,
         'default_similarity_threshold' => 40,
         'ai_enabled' => true,
         'institution_name' => 'AssignGuard University',
@@ -31,6 +32,12 @@ class SettingsService
         $stored = Cache::rememberForever(self::CACHE_KEY, fn () => Setting::query()->pluck('value', 'key')->all());
 
         return array_replace(self::DEFAULTS, array_intersect_key($stored, self::DEFAULTS));
+    }
+
+    /** Pre-filled file limit for a new assignment: the default_max_file_mb setting, never above max_upload_mb. */
+    public function defaultMaxFileMb(): int
+    {
+        return max(1, min((int) $this->get('default_max_file_mb'), (int) $this->get('max_upload_mb')));
     }
 
     public function set(string $key, mixed $value): void

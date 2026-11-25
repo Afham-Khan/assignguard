@@ -3,18 +3,27 @@
 namespace App\Notifications;
 
 use App\Models\Submission;
+use App\Notifications\Concerns\BrandedMail;
+use App\Support\Display;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** Sent to the course teacher once, when a submission first crosses the assignment's similarity threshold. */
+/**
+ * Sent to the course teacher once per flagged state of a submission (submissions.flag_notified_at), when it
+ * crosses the assignment's similarity threshold. Links to the compare view of its strongest open match.
+ */
 class HighSimilarityDetected extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use BrandedMail, Queueable;
 
-    public function __construct(public readonly Submission $submission)
+    /** A plain property with a default (not promoted): jobs queued before it existed still unserialize. */
+    public ?int $matchId = null;
+
+    public function __construct(public readonly Submission $submission, ?int $matchId = null)
     {
+        $this->matchId = $matchId;
         $this->afterCommit();
     }
 
@@ -29,12 +38,12 @@ class HighSimilarityDetected extends Notification implements ShouldQueue
         $submission = $this->load();
         $assignment = $submission->assignment;
 
-        return (new MailMessage)
+        return $this->mailMessage()
             ->subject("Similarity flag in {$assignment->course->code}: {$assignment->title}")
             ->greeting("Hello {$notifiable->name},")
             ->line("{$submission->student->name}'s submission for {$assignment->title} scored {$this->score()}% similarity, above your {$assignment->similarity_threshold}% threshold.")
             ->line('A score is a flag, not a verdict. Open the compare view and review the highlighted passages.')
-            ->action('Review similarity', rtrim(config('app.frontend_url'), '/').$this->path());
+            ->action('Review similarity', Display::frontendUrl($this->path()));
     }
 
     /** @return array<string, mixed> */
@@ -52,6 +61,7 @@ class HighSimilarityDetected extends Notification implements ShouldQueue
             'course_id' => $assignment->course_id,
             'course_code' => $assignment->course->code,
             'score' => $this->score(),
+            'match_id' => $this->matchId,
             'url' => $this->path(),
         ];
     }
@@ -68,6 +78,8 @@ class HighSimilarityDetected extends Notification implements ShouldQueue
 
     private function path(): string
     {
-        return "/assignments/{$this->submission->assignment_id}/similarity";
+        return $this->matchId
+            ? "/similarity/{$this->matchId}"
+            : "/assignments/{$this->submission->assignment_id}/similarity";
     }
 }

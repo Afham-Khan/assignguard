@@ -34,4 +34,4 @@ Student numbers follow the email: `student07` is `FA23-BSE-007`.
 | SE-341 | Test Plan for a Submission Portal | published, due in 10 days, similarity shown to students |
 | SE-341 | Code Review Checklist | draft |
 
-No submissions are seeded yet.
+Submissions are seeded by `SubmissionDemoSeeder` (SE-312 A2 essays with flagged pairs, CS-221 Lab 3 code). See `docs/TESTING_GUIDE.md`.

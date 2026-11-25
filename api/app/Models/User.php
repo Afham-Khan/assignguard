@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Role;
+use App\Notifications\PasswordLink;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -68,6 +69,12 @@ class User extends Authenticatable
         }
 
         return false;
+    }
+
+    /** The broker's reset link, sent as AssignGuard's queued email (forgot password, admin "send reset link"). */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify(new PasswordLink($token));
     }
 
     public function initials(): string

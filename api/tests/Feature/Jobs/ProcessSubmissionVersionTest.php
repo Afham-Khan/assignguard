@@ -98,6 +98,36 @@ class ProcessSubmissionVersionTest extends TestCase
         $this->assertEquals(0.0, (float) $source->fresh()->similarity_score);
     }
 
+    public function test_teacher_is_notified_once_per_flagged_state(): void
+    {
+        $teacher = $this->course->teacher;
+        $this->submitAndProcess($this->assignment, $this->enrolledStudent($this->course), $this->fixture('essay_01'));
+        $copierStudent = $this->enrolledStudent($this->course);
+        $copier = $this->submitAndProcess($this->assignment, $copierStudent, $this->fixture('essay_02'));
+
+        $match = SimilarityMatch::sole();
+        Notification::assertSentToTimes($teacher, HighSimilarityDetected::class, 2);
+        Notification::assertSentTo($teacher, HighSimilarityDetected::class,
+            fn (HighSimilarityDetected $n) => $n->submission->id === $copier->id
+                && $n->toArray($teacher)['url'] === "/similarity/{$match->id}");
+        $this->assertNotNull($copier->fresh()->flag_notified_at);
+
+        // Re-uploading the same copied text: flagged again, but the teacher already knows.
+        $this->submitAndProcess($this->assignment, $copierStudent, $this->fixture('essay_02'));
+        $this->assertTrue($copier->fresh()->flagged);
+        Notification::assertSentToTimes($teacher, HighSimilarityDetected::class, 2);
+
+        // A clean version clears the flag (and the notified marker) for both sides of the pair.
+        $this->submitAndProcess($this->assignment, $copierStudent, $this->fixture('unrelated_green'));
+        $this->assertFalse($copier->fresh()->flagged);
+        $this->assertNull($copier->fresh()->flag_notified_at);
+
+        // Copying again later is a new flagged state: notify again.
+        $this->submitAndProcess($this->assignment, $copierStudent, $this->fixture('essay_02'));
+        $this->assertTrue($copier->fresh()->flagged);
+        Notification::assertSentToTimes($teacher, HighSimilarityDetected::class, 4);
+    }
+
     public function test_reprocessing_is_idempotent(): void
     {
         $this->submitAndProcess($this->assignment, $this->enrolledStudent($this->course), $this->fixture('essay_01'));

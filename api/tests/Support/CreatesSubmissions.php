@@ -63,6 +63,8 @@ trait CreatesSubmissions
             'current_version_id' => $version->id,
             'last_submitted_at' => now(),
             'similarity_status' => SimilarityStatus::Pending,
+            'similarity_score' => null,
+            'flagged' => false,   // as SubmissionService::submit does for every new version
         ]);
 
         return $version;
@@ -80,7 +82,7 @@ trait CreatesSubmissions
     protected function enrolledStudent(Course $course): User
     {
         $student = User::factory()->student()->create();
-        $course->students()->attach($student, ['joined_at' => now()]);
+        $course->students()->attach($student, ['joined_at' => now()->subMonths(3)]);
 
         return $student;
     }

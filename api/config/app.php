@@ -72,6 +72,13 @@ return [
     'timezone' => 'UTC',
 
     /*
+    | Storage and the API stay in UTC (ISO-8601 "Z" strings). Text written for people (notification
+    | bodies, emails) is formatted in this timezone instead.
+    */
+
+    'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'Asia/Karachi'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

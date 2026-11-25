@@ -26,7 +26,7 @@ trait BuildsClassroom
 
     protected function enrol(User $student, ?Course $course = null): User
     {
-        ($course ?? $this->course)->students()->attach($student, ['joined_at' => now()]);
+        ($course ?? $this->course)->students()->attach($student, ['joined_at' => now()->subMonths(3)]);
 
         return $student;
     }

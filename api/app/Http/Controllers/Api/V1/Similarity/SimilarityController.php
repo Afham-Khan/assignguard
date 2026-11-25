@@ -40,7 +40,7 @@ class SimilarityController extends Controller
         ]);
     }
 
-    public function review(ReviewMatchRequest $request, SimilarityMatch $match, SimilarityService $similarity): JsonResponse
+    public function review(ReviewMatchRequest $request, SimilarityMatch $match, SimilarityService $similarity, SimilarityOverview $overview): JsonResponse
     {
         $status = MatchReview::from($request->validated('status'));
         $match = $similarity->review($match, $status, $request->validated('note'), $request->user());
@@ -53,6 +53,7 @@ class SimilarityController extends Controller
         return ApiResponse::ok([
             ...(new SimilarityMatchResource($match->load('reviewer:id,name')))->resolve($request),
             'submissions' => $submissions,
+            'history' => $overview->history($match),
         ], match ($status) {
             MatchReview::Confirmed => 'Match confirmed.',
             MatchReview::Dismissed => 'Match dismissed.',

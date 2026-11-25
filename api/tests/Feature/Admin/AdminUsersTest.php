@@ -4,10 +4,12 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Course;
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\PasswordLink;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class AdminUsersTest extends TestCase
@@ -72,7 +74,7 @@ class AdminUsersTest extends TestCase
             ->assertJsonPath('data.role', 'teacher');
 
         $teacher = User::findOrFail($response->json('data.id'));
-        Notification::assertSentTo($teacher, ResetPassword::class);
+        Notification::assertSentTo($teacher, PasswordLink::class);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.created', 'subject_id' => $teacher->id, 'actor_id' => $this->admin->id]);
     }
 
@@ -158,7 +160,7 @@ class AdminUsersTest extends TestCase
 
         $this->postJson("/api/v1/admin/users/{$teacher->id}/reset-password")->assertOk();
 
-        Notification::assertSentTo($teacher, ResetPassword::class);
+        Notification::assertSentTo($teacher, PasswordLink::class);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.password_reset_sent', 'subject_id' => $teacher->id]);
     }
 
@@ -186,7 +188,41 @@ class AdminUsersTest extends TestCase
 
         $this->assertTrue(User::where('email', 'teacher@uni.test')->firstOrFail()->isTeacher());
         $this->assertSame('FA23-BSE-200', User::where('email', 'student@uni.test')->value('student_no'));
-        Notification::assertSentTo(User::where('email', 'student@uni.test')->first(), ResetPassword::class);
+        Notification::assertSentTo(User::where('email', 'student@uni.test')->first(), PasswordLink::class);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.imported']);
+    }
+
+    public function test_index_accepts_role_lists_and_text_booleans(): void
+    {
+        User::factory()->teacher()->create(['name' => 'Bilal Ahmed']);
+        User::factory()->student()->create(['name' => 'Ayesha Siddiqui']);
+        User::factory()->student()->inactive()->create(['name' => 'Zeeshan Haider']);
+        $this->signIn($this->admin);
+
+        $this->getJson('/api/v1/admin/users?role[]=teacher&role[]=student')->assertOk()->assertJsonPath('meta.total', 3);
+        $this->getJson('/api/v1/admin/users?role=teacher,admin')->assertOk()->assertJsonPath('meta.total', 2);
+        $this->getJson('/api/v1/admin/users?role=student&active=false')->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.name', 'Zeeshan Haider');
+        $this->getJson('/api/v1/admin/users?active=true')->assertJsonPath('meta.total', 3);
+        $this->getJson('/api/v1/admin/users?active=1&role[]=student')->assertJsonPath('meta.total', 1);
+        $this->assertApiError($this->getJson('/api/v1/admin/users?role[]=student&role[]=root'), 422, 'validation')->assertJsonValidationErrors('role');
+        $this->assertApiError($this->getJson('/api/v1/admin/users?active=maybe'), 422, 'validation')->assertJsonValidationErrors('active');
+    }
+
+    public function test_account_emails_are_queued_after_commit(): void
+    {
+        Queue::fake();
+        $this->signIn($this->admin);
+
+        $this->postJson('/api/v1/admin/users', ['name' => 'Dr. Sana Malik', 'email' => 'sana@uni.test', 'role' => 'teacher'])->assertCreated();
+
+        Queue::assertPushed(SendQueuedNotifications::class, fn (SendQueuedNotifications $job) => $job->notification instanceof PasswordLink
+            && $job->notification->newAccount
+            && $job->notification->afterCommit);
+
+        $user = User::where('email', 'sana@uni.test')->firstOrFail();
+        $mail = (new PasswordLink('token-1', newAccount: true))->toMail($user);
+        $this->assertSame('Your AssignGuard account is ready', $mail->subject);
+        $this->assertSame('Set your password', $mail->actionText);
+        $this->assertStringStartsWith(config('app.frontend_url').'/reset-password/token-1', $mail->actionUrl);
     }
 }

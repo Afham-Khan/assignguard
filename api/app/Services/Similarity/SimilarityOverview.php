@@ -4,6 +4,7 @@ namespace App\Services\Similarity;
 
 use App\Enums\SimilarityStatus;
 use App\Models\Assignment;
+use App\Models\AuditLog;
 use App\Models\Document;
 use App\Models\SimilarityMatch;
 use App\Models\Submission;
@@ -149,7 +150,34 @@ class SimilarityOverview
             ],
             'a' => $this->side($match->documentA, $match->submissionA),
             'b' => $this->side($match->documentB, $match->submissionB),
+            'history' => $this->history($match),
         ];
+    }
+
+    /**
+     * Review history of a match, newest first, read from the audit log (similarity.reviewed stores
+     * from/to/note, the actor is the reviewer). No separate table: the audit log is the record.
+     *
+     * @return list<array{status: string, from: ?string, note: ?string, reviewer: ?array{id: int, name: string}, at: ?string}>
+     */
+    public function history(SimilarityMatch $match): array
+    {
+        return AuditLog::query()
+            ->where('action', 'similarity.reviewed')
+            ->where('subject_type', $match->getMorphClass())
+            ->where('subject_id', $match->id)
+            ->with('actor:id,name')
+            ->latest('created_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (AuditLog $log) => [
+                'status' => $log->meta['to'] ?? null,
+                'from' => $log->meta['from'] ?? null,
+                'note' => $log->meta['note'] ?? null,
+                'reviewer' => $log->actor ? ['id' => $log->actor->id, 'name' => $log->actor->name] : null,
+                'at' => $log->created_at?->toIso8601ZuluString(),
+            ])
+            ->all();
     }
 
     private function listQuery(): Builder

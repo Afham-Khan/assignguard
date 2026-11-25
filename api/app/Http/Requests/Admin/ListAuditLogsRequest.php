@@ -22,6 +22,7 @@ class ListAuditLogsRequest extends ListRequest
     {
         return [
             'actor_id' => ['nullable', 'integer'],
+            'actor' => ['nullable', 'string', 'max:100'],
             'action' => ['nullable', 'string', 'max:80', 'regex:/^[a-z_.]+$/'],
             'subject_type' => ['nullable', Rule::in(self::SUBJECT_TYPES)],
             'subject_id' => ['nullable', 'integer'],

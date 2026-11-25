@@ -12,6 +12,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::prefix('courses')->name('courses.')->controller(CourseController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
+        Route::get('terms', 'terms')->name('terms');
         Route::get('{course}', 'show')->name('show');
         Route::put('{course}', 'update')->name('update');
         Route::post('{course}/archive', 'archive')->name('archive');
