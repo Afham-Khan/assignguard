@@ -1,10 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="AssignGuard — coursework submission, verifiable receipts, similarity checks and rubric grading." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f4f3f8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>web</title>
+    <title>AssignGuard</title>
+    <script>
+      // Apply the saved theme before first paint (no flash). Keep in sync with src/core/theme.js.
+      ;(function () {
+        var pref = 'system'
+        try {
+          pref = localStorage.getItem('ag-theme') || 'system'
+        } catch (e) {}
+        var dark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        var root = document.documentElement
+        root.setAttribute('data-theme', dark ? 'dark' : 'light')
+        root.style.colorScheme = dark ? 'dark' : 'light'
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta) meta.setAttribute('content', dark ? '#0f0e15' : '#f4f3f8')
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
