@@ -1,4 +1,4 @@
-import { Bell, ChevronRight, LogOut, Menu, Monitor, Moon, Search, ShieldCheck, Sun, UserRound } from 'lucide-react'
+import { Bell, ChevronRight, LogOut, Menu, Monitor, Moon, ShieldCheck, Sun, UserRound } from 'lucide-react'
 import { Fragment } from 'react'
 import { Link, useMatches, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -144,22 +144,18 @@ function UserMenu({ user, preview }) {
   )
 }
 
-/** `notifications({ unread, preview })` renders the bell; the app layer supplies it so shared/ never imports a feature. */
-export function Topbar({ user, onOpenNav, preview, notifications }) {
+/**
+ * `notifications({ unread, preview })` renders the bell and `search({ user, preview })` the search trigger + palette;
+ * the app layer supplies both so shared/ never imports a feature.
+ */
+export function Topbar({ user, onOpenNav, preview, notifications, search }) {
   const unread = user?.unread_notifications ?? 0
   return (
     <header className="sticky-safe top-0 z-40 border-b border-line bg-canvas pt-safe">
       <div className="flex h-[var(--topbar-h)] items-center gap-2 px-3 sm:px-5 lg:px-8">
         <IconButton icon={Menu} label="Open menu" className="lg:hidden" onClick={onOpenNav} tooltip={false} />
         <Breadcrumbs className="mr-auto min-w-0 flex-1 pl-1 lg:pl-0" />
-        <button
-          type="button"
-          onClick={() => toast.info('Search is coming soon')}
-          className="hidden h-9 w-56 items-center gap-2 rounded-md border coarse:h-11 border-line bg-surface px-3 text-sm text-ink-subtle shadow-xs transition-colors hover:border-line-strong hover:text-ink-muted md:flex lg:w-64"
-        >
-          <Search className="size-4" aria-hidden="true" />
-          <span className="flex-1 text-left">Search</span>
-        </button>
+        {search ? search({ user, preview }) : null}
         <div className="flex items-center gap-0.5">
           {notifications ? notifications({ unread, preview }) : null}
           <ThemeMenu />

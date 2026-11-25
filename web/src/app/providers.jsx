@@ -3,6 +3,7 @@ import { authKeys } from '@/core/auth'
 import { setUnauthorizedHandler } from '@/core/http'
 import { queryClient } from '@/core/query'
 import { useThemeSync } from '@/core/theme'
+import { CommandPalette } from '@/features/search/CommandPalette'
 import { NotificationsPopover } from '@/features/notifications/components/NotificationsPopover'
 import { ShellSlots } from '@/shared/layout/AppShell'
 import { Toaster } from '@/shared/ui/Toaster'
@@ -23,7 +24,10 @@ setUnauthorizedHandler(() => {
   })
 })
 
-const SHELL_SLOTS = { notifications: (props) => <NotificationsPopover {...props} /> }
+const SHELL_SLOTS = {
+  notifications: (props) => <NotificationsPopover {...props} />,
+  search: (props) => <CommandPalette {...props} />,
+}
 
 function ThemeSync() {
   useThemeSync()

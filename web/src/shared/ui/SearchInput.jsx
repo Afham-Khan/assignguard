@@ -5,7 +5,7 @@ import { CONTROL_HEIGHT } from './Button'
 import { Kbd } from './Kbd'
 
 /**
- * Toolbar search: icon, debounced (250ms), clear (×), Escape clears, optional "/" hotkey.
+ * Toolbar search: icon, debounced (250ms), clear (×), Escape clears, optional "/" hotkey (the global palette leaves "/" to it).
  *   <SearchInput value={q} onValueChange={setQ} placeholder="Search students" />
  */
 export const SearchInput = forwardRef(function SearchInput(
@@ -51,6 +51,7 @@ export const SearchInput = forwardRef(function SearchInput(
         value={text}
         placeholder={placeholder}
         aria-label={rest['aria-label'] ?? placeholder}
+        data-hotkey={hotkey ? '/' : undefined}
         onChange={(e) => {
           setText(e.target.value)
           emit(e.target.value, e.target.value === '')

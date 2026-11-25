@@ -10,7 +10,7 @@ import { overlayClass } from '@/shared/ui/Dialog'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 
-/** Feature-owned pieces of the frame, filled in by the app layer: { notifications({ unread, preview }) }. */
+/** Feature-owned pieces of the frame, filled in by the app layer: { notifications({ unread, preview }), search({ user, preview }) }. */
 export const ShellSlots = createContext({})
 
 /**
@@ -64,7 +64,7 @@ export function AppShell({ previewUser, children }) {
       </DialogPrimitive.Root>
 
       <div className="min-w-0 transition-[padding] duration-220 ease-out lg:pl-[var(--sidebar-w)]">
-        <Topbar user={user} onOpenNav={() => setDrawer(true)} preview={Boolean(previewUser)} notifications={slots.notifications} />
+        <Topbar user={user} onOpenNav={() => setDrawer(true)} preview={Boolean(previewUser)} notifications={slots.notifications} search={slots.search} />
         <main id="main" tabIndex={-1} className="min-w-0 focus:outline-none">
           {children ?? <Outlet />}
         </main>
