@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn'
  *   similarityBand(52, 40) → { key: 'high', label: 'High', tone: 'danger' }
  */
 export const similarityBand = (score, threshold = 40) => {
-  const s = Number(score)
+  const s = score === null || score === undefined || score === '' ? NaN : Number(score)
   if (!Number.isFinite(s)) return { key: 'none', label: 'Not checked', tone: 'neutral' }
   if (s >= threshold) return { key: 'high', label: 'High', tone: 'danger' }
   if (s >= 25) return { key: 'watch', label: 'Watch', tone: 'warning' }
@@ -63,7 +63,7 @@ export function ScoreRing({ score, threshold = 40, size = 64, stroke = 6, label,
           />
         </svg>
         <span className={cn('absolute inset-0 flex items-center justify-center font-display font-semibold tabular-nums', size >= 64 ? 'text-base' : 'text-xs', t.text)}>
-          {band.key === 'none' ? '—' : `${Math.round(pct)}%`}
+          {band.key === 'none' ? '—' : `${Number(pct.toFixed(1))}%`}
         </span>
       </span>
       {label ? (

@@ -6,7 +6,7 @@ import { Reveal } from '@/shared/motion'
 import { IconTile } from './IconTile'
 
 const backClass =
-  'inline-flex h-7 items-center gap-1.5 rounded-md pr-2 text-13 font-medium text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action'
+  'inline-flex h-7 items-center gap-1.5 rounded-md pr-2 coarse:-my-2 coarse:h-11 text-13 font-medium text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action'
 
 /**
  * Page anatomy step 1 (header → summary figures → toolbar → content).
@@ -30,8 +30,8 @@ export function PageHeader({ title, subtitle, actions, back, icon, iconTone = 'a
               <ArrowLeft className="size-4" aria-hidden="true" /> Back
             </button>
           ) : (
-            <Link to={back.to} className={backClass}>
-              <ArrowLeft className="size-4" aria-hidden="true" /> {back.label ?? 'Back'}
+            <Link to={back.to} className={cn(backClass, 'max-w-full')} title={typeof back.label === 'string' ? back.label : undefined}>
+              <ArrowLeft className="size-4 shrink-0" aria-hidden="true" /> <span className="truncate">{back.label ?? 'Back'}</span>
             </Link>
           )}
         </div>

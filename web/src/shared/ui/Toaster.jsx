@@ -1,4 +1,5 @@
 import { AlertCircle, CheckCircle2, Info, TriangleAlert } from 'lucide-react'
+import { useSyncExternalStore } from 'react'
 import { Toaster as Sonner } from 'sonner'
 import { useTheme } from '@/core/theme'
 import { Spinner } from './Spinner'
@@ -8,14 +9,24 @@ import { Spinner } from './Spinner'
  *   toast.success('Submission received', { description: 'Receipt AG-7Q2F-KD9M' })
  *   toast.error(res.message)
  */
+const DESKTOP = '(min-width: 640px)'
+const subscribe = (cb) => {
+  const mq = window.matchMedia(DESKTOP)
+  mq.addEventListener('change', cb)
+  return () => mq.removeEventListener('change', cb)
+}
+const isDesktop = () => window.matchMedia(DESKTOP).matches
+
+/** Top-right on desktop (clear of sticky save bars); bottom-center on phones, above the safe area. */
 export function Toaster() {
   const { resolved } = useTheme()
+  const desktop = useSyncExternalStore(subscribe, isDesktop, () => true)
   return (
     <Sonner
       theme={resolved}
-      position="bottom-right"
+      position={desktop ? 'top-right' : 'bottom-center'}
       gap={8}
-      offset={16}
+      offset={{ top: 'calc(var(--topbar-h) + 12px)', right: 16, bottom: 16, left: 16 }}
       mobileOffset={{ bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', left: 12, right: 12 }}
       icons={{
         success: <CheckCircle2 className="size-[18px] text-success" aria-hidden="true" />,

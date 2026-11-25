@@ -1,5 +1,6 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { NavLink } from 'react-router'
+import { useAppConfig } from '@/core/appConfig'
 import { Logo } from '@/shared/brand/Logo'
 import { cn } from '@/shared/lib/cn'
 import { Tooltip } from '@/shared/ui/Tooltip'
@@ -53,12 +54,19 @@ function NavItem({ item, collapsed, badge, onNavigate }) {
  */
 export function Sidebar({ user, collapsed = false, onToggle, onNavigate, badges = {}, className }) {
   const items = navFor(user?.role)
+  const { config } = useAppConfig()
+  const institution = config?.institution_name && config.institution_name !== (config.app_name ?? 'AssignGuard') ? config.institution_name : null
   return (
     <div className={cn('flex h-full flex-col bg-sidebar text-sidebar-ink', className)}>
-      <div className={cn('flex h-[var(--topbar-h)] shrink-0 items-center', collapsed ? 'justify-center px-2' : 'px-5')}>
+      <div className={cn('flex h-[var(--topbar-h)] shrink-0 flex-col justify-center', collapsed ? 'items-center px-2' : 'items-start px-5')}>
         <NavLink to="/" onClick={onNavigate} className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action" aria-label="AssignGuard home">
           <Logo tone="sidebar" compact={collapsed} />
         </NavLink>
+        {!collapsed && institution ? (
+          <span className="mt-0.5 block w-full min-w-0 truncate pl-[38px] text-2xs leading-4 text-sidebar-muted" title={institution}>
+            {institution}
+          </span>
+        ) : null}
       </div>
 
       <nav aria-label="Main" className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-3">
@@ -81,8 +89,8 @@ export function Sidebar({ user, collapsed = false, onToggle, onNavigate, badges 
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-expanded={!collapsed}
               className={cn(
-                'flex h-9 items-center gap-3 rounded-md px-2.5 text-sm font-medium text-sidebar-muted transition-colors duration-150 hover:bg-sidebar-hover hover:text-sidebar-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action',
-                collapsed ? 'w-9 justify-center px-0' : 'w-full',
+                'flex h-9 items-center gap-3 rounded-md px-2.5 text-sm font-medium text-sidebar-muted transition-colors duration-150 coarse:h-11 hover:bg-sidebar-hover hover:text-sidebar-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action',
+                collapsed ? 'w-9 justify-center px-0 coarse:w-11' : 'w-full',
               )}
             >
               {collapsed ? <PanelLeftOpen className="size-[18px]" aria-hidden="true" /> : <PanelLeftClose className="size-[18px]" aria-hidden="true" />}

@@ -187,7 +187,7 @@ web/src/
 | canvas | `#f4f3f8` | `#0f0e15` |
 | surface / sunk / hover | `#ffffff` / `#f8f7fb` / `#f1f0f7` | `#17151f` / `#121019` / `#1f1c29` |
 | line / line-strong | `#e4e2ec` / `#d3d0e0` | `#2a2737` / `#3a364a` |
-| ink / muted / subtle | `#17151f` / `#5b5869` / `#8a8798` | `#ecebf3` / `#a3a0b3` / `#77748a` |
+| ink / muted / subtle | `#17151f` / `#5b5869` / `#6c697d` | `#ecebf3` / `#a3a0b3` / `#8a879c` |
 | sidebar / sidebar-ink / sidebar-muted / sidebar-active | `#15131d` / `#e9e7f2` / `#9b98ab` / `#2a2638` | `#0b0a10` / same / same / `#221f2e` |
 | action / hover / soft / on-action | `#5b4fe0` / `#4c40cf` / `#eeecfd` / `#ffffff` | `#7c72ff` / `#8f86ff` / `#231f3d` / `#ffffff` |
 | success / soft | `#16794c` / `#e5f4ec` | `#3fbf7f` / `#12261c` |

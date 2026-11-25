@@ -1,5 +1,5 @@
 import { flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Columns3, Download, MoreHorizontal, RefreshCw, Rows3, Rows4, SearchX, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown, Columns3, Download, MoreHorizontal, RefreshCw, Rows3, Rows4, SearchX, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { formatCount } from '@/core/format'
 import { cn } from '@/shared/lib/cn'
@@ -11,9 +11,9 @@ import { EmptyState } from './EmptyState'
 import { ErrorState } from './ErrorState'
 import { IconButton } from './IconButton'
 import { FilterChip } from './MultiSelect'
+import { Pagination } from './Pagination'
 import { Popover, PopoverContent, PopoverTrigger } from './Popover'
 import { SearchInput } from './SearchInput'
-import { Select } from './Select'
 import { Skeleton } from './Skeleton'
 
 /**
@@ -28,7 +28,8 @@ import { Skeleton } from './Skeleton'
  *     pagination={{ page: t.page, pageSize: t.pageSize, total: meta?.total ?? 0, onPageChange: t.setPage, onPageSizeChange: t.setPageSize }}
  *     onRowClick={(row) => navigate(…)} />
  *
- * Column meta: { align: 'end', className, hideBelow: 'md'|'lg'|'xl', label, exportValue(row), defaultHidden, hideInCard }.
+ * `canClickRow(row)` limits `onRowClick` to some rows (others render as plain rows).
+ * Column meta: { align: 'end', className, hideBelow: 'md'|'lg'|'xl'|'2xl', label, exportValue(row), defaultHidden, hideInCard }.
  * Phones (< 640px) get cards built from the columns (first column = title); pass `mobileCard(row)` to draw your own.
  * `pagination="client"` pages loaded rows; `search={true}` filters loaded rows.
  */
@@ -42,7 +43,7 @@ const readPrefs = (key) => {
   }
 }
 
-const HIDE = { md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell' }
+const HIDE = { md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell', '2xl': 'hidden 2xl:table-cell' }
 
 const columnLabel = (col) => {
   const meta = col.columnDef.meta
@@ -55,18 +56,6 @@ const csvCell = (v) => {
   let s = v == null ? '' : String(v)
   if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s) && !/^-?\d[\d.,]*$/.test(s)) s = `'${s}`
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
-
-const pageList = (page, pages) => {
-  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1)
-  const set = new Set([1, pages, page - 1, page, page + 1].filter((p) => p >= 1 && p <= pages))
-  const sorted = [...set].sort((a, b) => a - b)
-  const out = []
-  sorted.forEach((p, i) => {
-    if (i && p - sorted[i - 1] > 1) out.push('gap')
-    out.push(p)
-  })
-  return out
 }
 
 const CONTROLS = "a,button,input,select,textarea,label,[role='button'],[role='checkbox'],[role='menuitem'],[role='switch']"
@@ -91,6 +80,7 @@ export function DataTable(props) {
     retrying,
     empty,
     onRowClick,
+    canClickRow,
     getRowId,
     sorting: sortingProp,
     onSortingChange,
@@ -301,7 +291,7 @@ export function DataTable(props) {
                         {chooserCols.length - hiddenCount} of {chooserCols.length} columns
                       </p>
                       {hiddenCount ? (
-                        <button type="button" onClick={() => table.resetColumnVisibility(true)} className="rounded px-2 py-0.5 text-xs font-semibold text-action hover:bg-action-soft">
+                        <button type="button" onClick={() => table.resetColumnVisibility(true)} className="relative rounded px-2 py-0.5 text-xs font-semibold text-action touch-target hover:bg-action-soft">
                           Show all
                         </button>
                       ) : null}
@@ -401,7 +391,7 @@ export function DataTable(props) {
                     type="button"
                     onClick={header.column.getToggleSortingHandler()}
                     className={cn(
-                      'group/sort -mx-1.5 inline-flex h-7 items-center gap-1 rounded px-1.5 transition-colors duration-150 hover:bg-surface-hover hover:text-ink',
+                      'group/sort relative -mx-1.5 inline-flex h-7 items-center gap-1 rounded px-1.5 touch-target transition-colors duration-150 hover:bg-surface-hover hover:text-ink',
                       dir && 'text-ink',
                       meta?.align === 'end' && 'flex-row-reverse',
                     )}
@@ -436,17 +426,19 @@ export function DataTable(props) {
 
   const body = (
     <tbody>
-      {rows.map((row, i) => (
+      {rows.map((row, i) => {
+        const click = onRowClick && (!canClickRow || canClickRow(row.original)) ? onRowClick : undefined
+        return (
         <tr
           key={row.id}
-          tabIndex={onRowClick ? 0 : undefined}
-          onClick={onRowClick ? (e) => !fromControl(e) && onRowClick(row.original) : undefined}
-          onKeyDown={onRowClick ? (e) => rowKey(e, row.original, onRowClick) : undefined}
+          tabIndex={click ? 0 : undefined}
+          onClick={click ? (e) => !fromControl(e) && click(row.original) : undefined}
+          onKeyDown={click ? (e) => rowKey(e, row.original, click) : undefined}
           style={staggerStyle(i)}
           data-selected={row.getIsSelected() || undefined}
           className={cn(
             'animate-rise-in transition-colors duration-120 data-[selected]:bg-action-soft',
-            onRowClick ? 'cursor-pointer hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-offset-[-2px]' : 'hover:bg-surface-sunk',
+            click ? 'cursor-pointer hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-offset-[-2px]' : 'hover:bg-surface-sunk',
           )}
         >
           {row.getVisibleCells().map((cell) => {
@@ -468,7 +460,8 @@ export function DataTable(props) {
             )
           })}
         </tr>
-      ))}
+        )
+      })}
     </tbody>
   )
 
@@ -483,7 +476,7 @@ export function DataTable(props) {
           ))
         : rows.map((row, i) => (
             <li key={row.id} className="animate-rise-in" style={staggerStyle(i)}>
-              <MobileRow row={row} mobileCard={mobileCard} onRowClick={onRowClick} rowActions={rowActions} selectable={selectable} />
+              <MobileRow row={row} mobileCard={mobileCard} onRowClick={onRowClick && (!canClickRow || canClickRow(row.original)) ? onRowClick : undefined} rowActions={rowActions} selectable={selectable} />
             </li>
           ))}
     </ul>
@@ -491,7 +484,7 @@ export function DataTable(props) {
 
   const pager =
     pageInfo && pageInfo.total > 0 && !showEmpty && !showError ? (
-      <Pager info={pageInfo} sizes={pageSizeOptions} onPage={goPage} onSize={clientPaged || server?.onPageSizeChange ? setSize : undefined} />
+      <Pagination page={pageInfo.page} pageSize={pageInfo.pageSize} total={pageInfo.total} pageSizes={pageSizeOptions} onPageChange={goPage} onPageSizeChange={clientPaged || server?.onPageSizeChange ? setSize : undefined} />
     ) : null
 
   const content = (
@@ -614,54 +607,5 @@ function MobileRow({ row, mobileCard, onRowClick, rowActions, selectable }) {
       )}
       {actions.length ? <RowMenu row={row.original} actions={actions} /> : null}
     </div>
-  )
-}
-
-function Pager({ info, sizes, onPage, onSize }) {
-  const pages = Math.max(1, Math.ceil(info.total / info.pageSize))
-  const from = info.total === 0 ? 0 : (info.page - 1) * info.pageSize + 1
-  const to = Math.min(info.total, info.page * info.pageSize)
-  const btn =
-    'inline-flex size-8 items-center justify-center rounded-md text-13 font-medium tabular-nums transition-colors duration-120 disabled:pointer-events-none disabled:opacity-40 coarse:size-10'
-  return (
-    <nav aria-label="Pagination" className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-line px-4 py-3 sm:px-5">
-      <p className="text-13 tabular-nums text-ink-muted" aria-live="polite">
-        {formatCount(from)}–{formatCount(to)} of {formatCount(info.total)}
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        {onSize ? (
-          <div className="flex items-center gap-2 text-13 text-ink-muted">
-            <span className="hidden sm:inline">Rows per page</span>
-            <Select aria-label="Rows per page" size="sm" className="w-[72px]" value={String(info.pageSize)} onValueChange={(v) => onSize(Number(v))} options={sizes.map((s) => ({ value: String(s), label: String(s) }))} />
-          </div>
-        ) : null}
-        <div className="flex items-center gap-0.5">
-          <button type="button" aria-label="Previous page" disabled={info.page <= 1} onClick={() => onPage(info.page - 1)} className={cn(btn, 'text-ink-muted hover:bg-surface-hover hover:text-ink')}>
-            <ChevronLeft className="size-4" aria-hidden="true" />
-          </button>
-          {pageList(info.page, pages).map((p, i) =>
-            p === 'gap' ? (
-              <span key={`g${i}`} className="w-6 text-center text-ink-subtle max-sm:hidden">
-                …
-              </span>
-            ) : (
-              <button
-                key={p}
-                type="button"
-                aria-current={p === info.page ? 'page' : undefined}
-                aria-label={`Page ${p}`}
-                onClick={() => onPage(p)}
-                className={cn(btn, p === info.page ? 'bg-action-soft font-semibold text-action ring-1 ring-inset ring-action-line' : 'text-ink hover:bg-surface-hover', p !== info.page && Math.abs(p - info.page) > 1 && 'max-sm:hidden')}
-              >
-                {p}
-              </button>
-            ),
-          )}
-          <button type="button" aria-label="Next page" disabled={info.page >= pages} onClick={() => onPage(info.page + 1)} className={cn(btn, 'text-ink-muted hover:bg-surface-hover hover:text-ink')}>
-            <ChevronRight className="size-4" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-    </nav>
   )
 }

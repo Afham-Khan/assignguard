@@ -59,5 +59,5 @@ export function Tabs({ items, value, defaultValue, onValueChange, children, clas
 }
 
 export function TabsContent({ className, ...rest }) {
-  return <TabsPrimitive.Content className={cn('pt-5 focus-visible:outline-none data-[state=active]:animate-rise-in', className)} {...rest} />
+  return <TabsPrimitive.Content className={cn('pt-5 data-[state=active]:animate-rise-in', className)} {...rest} />
 }

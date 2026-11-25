@@ -15,7 +15,7 @@ export const Switch = forwardRef(function Switch({ label, description, id, class
       id={switchId}
       disabled={disabled}
       className={cn(
-        'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-line-strong transition-colors duration-150',
+        'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-line-strong touch-target transition-colors duration-150',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
         'data-[state=checked]:bg-action disabled:cursor-not-allowed disabled:opacity-50',
         !label && className,

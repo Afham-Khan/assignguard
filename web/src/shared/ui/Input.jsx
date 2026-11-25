@@ -49,7 +49,7 @@ export const PasswordInput = forwardRef(function PasswordInput(props, ref) {
           onClick={() => setShown((s) => !s)}
           aria-label={shown ? 'Hide password' : 'Show password'}
           aria-pressed={shown}
-          className="inline-flex size-8 items-center justify-center rounded-md text-ink-subtle transition-colors hover:bg-surface-hover hover:text-ink coarse:size-10"
+          className="relative inline-flex size-8 items-center justify-center rounded-md text-ink-subtle touch-target transition-colors hover:bg-surface-hover hover:text-ink coarse:size-10"
         >
           <Icon className="size-4" aria-hidden="true" />
         </button>

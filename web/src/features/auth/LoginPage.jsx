@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Mail } from 'lucide-react'
+import { Mail, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -53,6 +53,12 @@ export default function LoginPage() {
           New student?{' '}
           <Link to={`/register${sp.get('code') ? `?code=${encodeURIComponent(sp.get('code'))}` : ''}`} className={authLinkClass}>
             Create an account
+          </Link>
+          <Link
+            to="/verify"
+            className="mx-auto mt-3 flex min-h-8 w-fit items-center gap-1.5 rounded px-1 text-13 coarse:min-h-11 text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
+          >
+            <ShieldCheck className="size-4" aria-hidden="true" /> Verify a submission receipt
           </Link>
         </>
       }

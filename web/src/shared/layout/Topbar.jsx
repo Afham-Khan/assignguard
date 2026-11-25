@@ -1,4 +1,4 @@
-import { Bell, ChevronRight, LogOut, Menu, Monitor, Moon, Search, ShieldCheck, Sun, UserRound } from 'lucide-react'
+import { Bell, ChevronRight, LogOut, Menu, Monitor, Moon, ShieldCheck, Sun, UserRound } from 'lucide-react'
 import { Fragment } from 'react'
 import { Link, useMatches, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -32,7 +32,8 @@ export function Breadcrumbs({ className }) {
     const head = crumbs.slice(0, -1)
     crumbs = Array.isArray(override) ? [...head, ...override] : [...head, { ...crumbs[crumbs.length - 1], label: override }]
   }
-  if (!crumbs.length) return null
+  // No crumbs (404): keep the empty slot so the search and account controls stay right-aligned.
+  if (!crumbs.length) return <div aria-hidden="true" className={cn('min-w-0', className)} />
   return (
     <nav aria-label="Breadcrumb" className={cn('min-w-0', className)}>
       <ol className="flex min-w-0 items-center gap-1 text-sm">
@@ -40,10 +41,10 @@ export function Breadcrumbs({ className }) {
           const last = i === crumbs.length - 1
           return (
             <Fragment key={`${c.to ?? ''}-${i}`}>
-              {i ? <ChevronRight className="size-3.5 shrink-0 text-ink-subtle" aria-hidden="true" /> : null}
+              {i ? <ChevronRight className="size-3.5 shrink-0 text-ink-subtle max-md:hidden" aria-hidden="true" /> : null}
               <li className={cn('min-w-0', !last && 'max-md:hidden', last ? 'truncate' : 'shrink-0')}>
                 {last || !c.to ? (
-                  <span aria-current={last ? 'page' : undefined} className={cn('truncate', last ? 'font-medium text-ink' : 'text-ink-muted')}>
+                  <span aria-current={last ? 'page' : undefined} title={last && typeof c.label === 'string' ? c.label : undefined} className={cn('truncate', last ? 'font-medium text-ink' : 'text-ink-muted')}>
                     {c.label}
                   </span>
                 ) : (
@@ -95,12 +96,7 @@ function UserMenu({ user, preview }) {
   const logout = useLogout()
   const signOut = () => {
     if (preview) return toast.info('Sign out is disabled in the UI preview.')
-    logout.mutate(undefined, {
-      onSettled: () => {
-        navigate('/login', { replace: true })
-        toast.success('Signed out')
-      },
-    })
+    logout.mutate()
     return undefined
   }
   const role = ROLE[user?.role]
@@ -110,7 +106,7 @@ function UserMenu({ user, preview }) {
         <button
           type="button"
           aria-label="Account menu"
-          className="flex h-9 items-center gap-2 rounded-md pl-1 pr-1 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action data-[state=open]:bg-surface-hover lg:pr-2 coarse:h-11"
+          className="flex h-9 items-center gap-2 rounded-md pl-1 pr-1 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action data-[state=open]:bg-surface-hover lg:pr-2 coarse:h-11 coarse:min-w-11 coarse:justify-center"
         >
           <Avatar name={user?.name} size="sm" />
           <span className="hidden max-w-[160px] truncate text-sm font-medium text-ink lg:block">{user?.name}</span>
@@ -148,29 +144,20 @@ function UserMenu({ user, preview }) {
   )
 }
 
-export function Topbar({ user, onOpenNav, preview }) {
-  const navigate = useNavigate()
+/**
+ * `notifications({ unread, preview })` renders the bell and `search({ user, preview })` the search trigger + palette;
+ * the app layer supplies both so shared/ never imports a feature.
+ */
+export function Topbar({ user, onOpenNav, preview, notifications, search }) {
   const unread = user?.unread_notifications ?? 0
   return (
     <header className="sticky-safe top-0 z-40 border-b border-line bg-canvas pt-safe">
       <div className="flex h-[var(--topbar-h)] items-center gap-2 px-3 sm:px-5 lg:px-8">
         <IconButton icon={Menu} label="Open menu" className="lg:hidden" onClick={onOpenNav} tooltip={false} />
         <Breadcrumbs className="mr-auto min-w-0 flex-1 pl-1 lg:pl-0" />
-        <button
-          type="button"
-          onClick={() => toast.info('Search is coming soon')}
-          className="hidden h-9 w-56 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-ink-subtle shadow-xs transition-colors hover:border-line-strong hover:text-ink-muted md:flex lg:w-64"
-        >
-          <Search className="size-4" aria-hidden="true" />
-          <span className="flex-1 text-left">Search</span>
-        </button>
+        {search ? search({ user, preview }) : null}
         <div className="flex items-center gap-0.5">
-          <IconButton
-            icon={Bell}
-            label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-            badge={unread ? (unread > 99 ? '99+' : unread) : undefined}
-            onClick={() => navigate('/notifications')}
-          />
+          {notifications ? notifications({ unread, preview }) : null}
           <ThemeMenu />
           <span aria-hidden="true" className="mx-1.5 h-5 w-px bg-line max-sm:hidden" />
           <UserMenu user={user} preview={preview} />

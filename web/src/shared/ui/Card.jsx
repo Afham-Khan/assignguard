@@ -16,8 +16,8 @@ export function Card({ as: Comp = 'section', padded, className, children, ...res
 
 export function CardHeader({ title, description, icon: IconCmp, actions, className }) {
   return (
-    <div className={cn('flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-line px-5 py-4', className)}>
-      <div className="flex min-w-0 items-start gap-2.5">
+    <div className={cn('flex items-start justify-between gap-x-4 border-b border-line px-5 py-4', className)}>
+      <div className="flex min-w-0 flex-1 items-start gap-2.5">
         {IconCmp ? <IconCmp className="mt-0.5 size-[18px] shrink-0 text-ink-subtle" aria-hidden="true" /> : null}
         <div className="min-w-0">
           <h2 className="font-display text-base font-semibold text-ink">{title}</h2>

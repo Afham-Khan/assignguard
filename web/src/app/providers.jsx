@@ -3,6 +3,9 @@ import { authKeys } from '@/core/auth'
 import { setUnauthorizedHandler } from '@/core/http'
 import { queryClient } from '@/core/query'
 import { useThemeSync } from '@/core/theme'
+import { CommandPalette } from '@/features/search/CommandPalette'
+import { NotificationsPopover } from '@/features/notifications/components/NotificationsPopover'
+import { ShellSlots } from '@/shared/layout/AppShell'
 import { Toaster } from '@/shared/ui/Toaster'
 import { router } from './router'
 import { TooltipProvider } from '@/shared/ui/Tooltip'
@@ -21,6 +24,11 @@ setUnauthorizedHandler(() => {
   })
 })
 
+const SHELL_SLOTS = {
+  notifications: (props) => <NotificationsPopover {...props} />,
+  search: (props) => <CommandPalette {...props} />,
+}
+
 function ThemeSync() {
   useThemeSync()
   return null
@@ -30,9 +38,11 @@ export function Providers({ children }) {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={400} skipDelayDuration={200}>
-        <ThemeSync />
-        {children}
-        <Toaster />
+        <ShellSlots.Provider value={SHELL_SLOTS}>
+          <ThemeSync />
+          {children}
+          <Toaster />
+        </ShellSlots.Provider>
       </TooltipProvider>
     </QueryClientProvider>
   )

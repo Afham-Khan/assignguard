@@ -2,6 +2,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { useRef } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { useReturnFocus } from '@/shared/lib/useReturnFocus'
 import { closeButtonClass, overlayClass } from './Dialog'
 import { IconTile } from './IconTile'
 
@@ -28,6 +29,7 @@ export function SideSheet({ open, onOpenChange, title, description, status, icon
   const shown = useRef(live)
   if (open) shown.current = live
   const view = open ? live : shown.current
+  const onCloseAutoFocus = useReturnFocus(open)
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -35,6 +37,7 @@ export function SideSheet({ open, onOpenChange, title, description, status, icon
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className={overlayClass} />
         <DialogPrimitive.Content
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             'fixed z-[60] flex flex-col overflow-hidden bg-surface shadow-sheet ring-1 ring-line focus:outline-none',
             'inset-x-0 bottom-0 max-h-[92vh] rounded-t-2xl pb-safe data-[state=open]:animate-sheet-in-bottom data-[state=closed]:animate-sheet-out-bottom',
