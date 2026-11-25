@@ -1,0 +1,19 @@
+{
+  "name": "assignguard",
+  "version": "1.0.0",
+  "scripts": {
+    "db": "node scripts/db.mjs",
+    "api": "cd api && php artisan serve --host=127.0.0.1 --port=8010",
+    "queue": "cd api && php artisan queue:work --tries=3 --timeout=120",
+    "scheduler": "cd api && php artisan schedule:work",
+    "web": "cd web && npm run dev",
+    "dev": "concurrently -k -n db,api,queue,sched,web -c blue,magenta,yellow,gray,cyan \"npm:db\" \"npm:api\" \"npm:queue\" \"npm:scheduler\" \"npm:web\"",
+    "test": "cd api && php artisan test"
+  },
+  "description": "AssignGuard - coursework submission and academic integrity platform",
+  "devDependencies": {
+    "concurrently": "^10.0.7",
+    "embedded-postgres": "^19.0.0-beta.20"
+  },
+  "private": true
+}

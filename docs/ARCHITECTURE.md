@@ -1,0 +1,197 @@
+# AssignGuard — Architecture Contract
+
+Binding contract for everyone (people and agents) working on this repo. If code and this file disagree, fix one of them in the same change.
+
+AssignGuard is a coursework submission and academic-integrity platform: teachers publish assignments with rubrics, students submit files, every submission gets a tamper-evident receipt, a similarity engine (our own implementation of the MOSS winnowing algorithm) compares submissions inside the course, and teachers grade side by side with an optional Gemini-drafted feedback that they must approve.
+
+## 1. Repository and ports
+
+```
+AssignGuard/
+  api/          Laravel 13 (PHP 8.4) — JSON API only, MVC + Service layer
+  web/          React 19 + Vite (JSX), Tailwind 3.4 — SPA
+  docs/         this file, setup, testing guide
+  scripts/db.mjs  local PostgreSQL (embedded-postgres), data in .pgdata/
+  package.json  root scripts: db, dev (runs db + api + queue + scheduler + web)
+```
+
+| Service | Port |
+|---|---|
+| Web (Vite) | 5180 |
+| API (`php artisan serve`) | 8010 |
+| PostgreSQL | 5436 (user `assignguard`, db `assignguard`, tests use `assignguard_test`) |
+
+Ports 3000, 3001, 4000 and 5432 belong to other projects. Never use them.
+
+Git: `main` (release) ← `staging` (integration) ← `feature/backend` (all API work) and `feature/frontend` (all web work). Worktrees live in `../AssignGuard-worktrees/{backend,frontend}`. Agents never commit; the lead commits.
+
+## 2. Stack decisions (and the one-line reason, for the viva)
+
+| Area | Choice | Why |
+|---|---|---|
+| Backend | Laravel 13, MVC + Service layer + Form Requests + Policies + API Resources | Required by the brief; services keep controllers thin and testable |
+| DB | PostgreSQL 17 | Strong indexing, `jsonb`, `ILIKE`; the team already knows it |
+| Data access | Eloquent ORM for CRUD, Query Builder for the similarity candidate search and reports | Brief allows both; we show both where each fits |
+| Auth | Laravel Sanctum **SPA cookie auth** (session + CSRF), sessions stored in DB | Demonstrates sessions, CSRF, httpOnly cookies; no tokens in JS |
+| Queue | `database` driver; `php artisan queue:work` | No Redis needed; extraction and similarity run in the background |
+| Scheduler | `php artisan schedule:work` | Deadline reminders, auto-close assignments |
+| Files | Laravel filesystem, private `local` disk in dev, S3-compatible in prod | Files never public; downloads go through an authorised controller |
+| Mail | `log` in dev; SMTP (Gmail app password) when configured | Notifications + password reset |
+| AI | Google Gemini (`GEMINI_API_KEY`) behind `FeedbackDrafter` interface, rule-based fallback | Optional helper, teacher always approves; app fully works without a key |
+| Frontend | React 19 (JSX), React Router 7, TanStack Query 5, TanStack Table 8, react-hook-form + zod, Radix primitives, lucide icons, sonner, Recharts, Tailwind 3.4 | Tailwind 3.4 keeps Safari 15 / older iPads working |
+| Tests | PHPUnit feature tests (API), `npm run build` + browser checks (web) | |
+
+## 3. API conventions
+
+- Base path `/api/v1`. JSON only. All routes except auth/public ones use `auth:sanctum`.
+- SPA login flow: `GET /sanctum/csrf-cookie` → `POST /api/v1/auth/login`. The web app calls the API through the Vite proxy (`/api`, `/sanctum`) so cookies are first-party. In production Vercel rewrites do the same.
+- **Envelope** (always, produced by `App\Support\ApiResponse` and the exception handler):
+  - Success: `{ "success": true, "message": "Assignment created.", "data": {...} }`
+  - Paginated: `{ "success": true, "message": "", "data": [...], "meta": { "current_page", "per_page", "total", "last_page" } }`
+  - Error: `{ "success": false, "message": "Human sentence.", "code": "validation", "errors": { "field": ["msg"] } }`
+- Error codes: 400 `bad-request`, 401 `not-signed-in`, 403 `forbidden`, 404 `not-found`, 409 `conflict`, 419 `csrf-mismatch`, 422 `validation` (Form Request) or a business code (e.g. `deadline-passed`, `attempts-exhausted`, `file-type-not-allowed`), 429 `rate-limited`, 500 `server-error` (never leaks SQL or stack traces outside `APP_DEBUG`).
+- Lists accept `?page&per_page(10|25|50|100)&search&sort&direction(asc|desc)` plus resource filters. Default `per_page` 25.
+- Timestamps ISO-8601 UTC. IDs are integers. Scores are decimals with 2 places (`numeric(6,2)`); percentages 0–100 with 1 place.
+- Every write that matters goes to `audit_logs` via `App\Services\AuditLogger`.
+- Authorization: role middleware (`role:admin|teacher|student`) for coarse checks, **Policies** for ownership (teacher owns course; student enrolled; student owns submission). Policy before validation.
+- Rate limits: login 5/min per email+IP, password reset 3/min, uploads 10/min per user, AI drafts 20/hour per teacher.
+
+### Backend layout
+
+```
+app/
+  Enums/            Role, AssignmentStatus, SubmissionStatus, SimilarityStatus, MatchReview, DocumentSource
+  Http/Controllers/Api/V1/<Area>/XController.php   thin: authorize → service → resource
+  Http/Requests/<Area>/                            Form Requests (validation + messages)
+  Http/Resources/                                  API Resources (shape of every response)
+  Http/Middleware/EnsureRole.php, EnsureActive.php
+  Models/           Eloquent models, casts, relationships, scopes
+  Policies/
+  Services/         AuthService, CourseService, AssignmentService, SubmissionService, GradingService,
+                    ReceiptService, AuditLogger, ReportService, SettingsService
+  Services/Similarity/  TextNormalizer, Winnowing (fingerprints), SimilarityEngine (candidates, scores, passages)
+  Services/Extraction/  TextExtractor (pdf, docx, txt, code files)
+  Services/Ai/      FeedbackDrafter (interface), GeminiFeedbackDrafter, TemplateFeedbackDrafter, RubricSuggester
+  Jobs/             ProcessSubmissionVersion (extract → fingerprint → compare), RecheckAssignment
+  Notifications/    AssignmentPublished, DeadlineReminder, SubmissionReceived, GradesReleased, HighSimilarityDetected
+  Console/Commands/ SendDeadlineReminders, CloseDueAssignments
+  Support/          ApiResponse, helpers
+routes/api.php      requires routes/api/{auth,admin,courses,assignments,submissions,similarity,me}.php
+```
+
+## 4. Data model (PostgreSQL)
+
+All tables have `id bigint`, `created_at`, `updated_at` unless noted. FKs `cascadeOnDelete` only where the child is meaningless alone; users and courses use soft-archive flags, never hard delete in the UI.
+
+- **users**: name, email (unique, lowercased), password, role (`admin|teacher|student`), student_no (nullable, unique), department (nullable), is_active (bool, default true), last_login_at, email_verified_at, remember_token.
+- **courses**: code (e.g. `SE-312`), title, section (nullable), term (e.g. `Fall 2026`), description, teacher_id → users, join_code (8 chars, unique, regenerable), join_enabled (bool), archived_at.
+- **course_student**: course_id, student_id, joined_at; unique(course_id, student_id).
+- **announcements**: course_id, author_id, title, body, pinned (bool).
+- **assignments**: course_id, title, instructions (text, markdown), kind (`text|code`), status (`draft|published|closed`), publish_at (nullable, scheduled release), due_at, late_until (nullable), late_penalty_per_day (numeric 0–100, %), max_points (numeric), allowed_extensions (jsonb, e.g. `["pdf","docx","txt"]`), max_file_mb (int), max_attempts (int, 1–10), similarity_enabled (bool), similarity_threshold (int %, default 40), show_similarity_to_students (bool), starter_text (text, nullable — question/template text excluded from matching), created_by.
+- **assignment_files**: assignment_id, original_name, path, mime, size (teacher handouts).
+- **rubric_criteria**: assignment_id, title, description, max_points, position.
+- **submissions**: assignment_id, student_id, status (`submitted|graded|returned`), attempts (int), current_version_id (nullable), first_submitted_at, last_submitted_at, is_late (bool), late_days (int), similarity_status (`pending|processing|done|failed|skipped`), similarity_score (numeric, max over matches), flagged (bool), raw_score, penalty, final_score, feedback (text), feedback_source (`manual|gemini|template`), graded_by, graded_at, released_at. unique(assignment_id, student_id).
+- **submission_versions**: submission_id, version_no, original_name, path, mime, size, sha256, receipt_code (unique, `AG-XXXX-XXXX`), document_id (nullable → documents), note (student comment), submitted_at, ip.
+- **documents** (the comparison corpus): source (`submission|reference|starter`), course_id, assignment_id (nullable), text (text), word_count, fingerprint_count, status (`pending|ready|failed|empty`), error (nullable).
+- **reference_documents**: course_id, assignment_id (nullable = whole course), title, original_name, path, document_id, uploaded_by. (Past solutions, known sources the teacher wants checked.)
+- **fingerprints**: document_id, hash (bigint), position (int, token index). index(hash), index(document_id). No timestamps.
+- **similarity_matches**: assignment_id, document_a_id, document_b_id (a < b), submission_a_id (nullable), submission_b_id (nullable — null when b is a reference doc), score (numeric %), a_coverage, b_coverage, shared_fingerprints, passages (jsonb `[{a:[start,end], b:[start,end]}]` character offsets into each document text), review_status (`pending|dismissed|confirmed`), review_note, reviewed_by, reviewed_at. unique(document_a_id, document_b_id).
+- **rubric_scores**: submission_id, criterion_id, points, comment; unique(submission_id, criterion_id).
+- **audit_logs**: actor_id (nullable), action (e.g. `grade.released`), subject_type, subject_id, meta (jsonb), ip, created_at only.
+- **settings**: key (unique), value (jsonb). Keys: `default_allowed_extensions`, `max_upload_mb`, `default_similarity_threshold`, `ai_enabled`, `institution_name`.
+- **reminders_sent**: assignment_id, student_id, kind; unique — makes the reminder command idempotent.
+- Laravel defaults: sessions, password_reset_tokens, cache, jobs, job_batches, failed_jobs, notifications (database channel).
+
+## 5. Similarity engine (what we will explain in the viva)
+
+1. **Extract** text: PDF (`smalot/pdfparser`), DOCX (unzip `word/document.xml`), TXT/MD, code files (`.py .java .c .cpp .js .php .html .css .sql`). Store in `documents.text`.
+2. **Normalize**: lowercase, strip punctuation, collapse whitespace. `code` kind additionally strips comments and replaces string/number literals with placeholders so renaming text inside strings does not hide copying.
+3. **Tokenize** into words, remembering each token's character offset.
+4. **k-grams** (k = 5 tokens) → 64-bit-safe integer hash (first 15 hex of `md5`, as bigint).
+5. **Winnowing** (Schleimer, Wilkerson & Aiken, SIGMOD 2003 — the MOSS algorithm): slide a window of w = 4 hashes, keep the minimum (rightmost on ties). Guarantees any shared run of ≥ w + k − 1 = 8 tokens is detected while storing ~1/w of hashes.
+6. **Starter text** fingerprints of the assignment (and `starter` documents) are subtracted, so the question text itself never counts as copying.
+7. **Candidate search** in SQL (Query Builder): join `fingerprints` on `hash` against the latest version of every other submission of the same assignment plus the course's reference documents; group by document; keep ≥ 3 shared.
+8. **Score** = shared / min(|A|, |B|) × 100 (overlap). Also store each side's coverage.
+9. **Passages**: map shared fingerprint positions back to token ranges `[pos, pos + k)`, merge overlapping/adjacent ranges (gap ≤ 3 tokens), pair A↔B ranges, convert to character offsets → highlighted in the compare view.
+10. Submission `similarity_score` = max over its matches; `flagged` when ≥ assignment threshold; teacher gets `HighSimilarityDetected`. A high score is a **flag, not a verdict**: teacher reviews and marks `dismissed` or `confirmed` with a note.
+11. Exact duplicate files are caught instantly by `sha256`.
+12. Limits we state openly: no internet search; heavy paraphrasing can lower scores; very short submissions (< 30 words) are marked `empty` and skipped.
+
+## 6. Business rules
+
+- Students join with the course join code (or teacher adds by email / CSV). Teachers are created by admin. Students may self-register.
+- Submit allowed when assignment is `published`, `publish_at` passed, and now ≤ `late_until ?? due_at`, attempts < `max_attempts`, extension allowed, size ≤ max. Each upload is a new **version**; the latest version is graded.
+- Late: `late_days = ceil((submitted_at − due_at)/1 day)` if after due. `penalty = min(raw, raw × late_days × late_penalty_per_day / 100)`; `final = raw − penalty`.
+- Grading: rubric scores sum to `raw_score` (if rubric exists) else manual raw score ≤ max_points. Grades stay hidden until **released** (per submission or bulk "release all graded").
+- Receipt: every version gets `receipt_code` + `sha256`; public `GET /api/v1/receipts/{code}` verifies it (shows course, assignment, student name initials, time, hash — no file).
+- Assignment cannot be deleted once it has submissions (close it instead). Rubric locked once any grade exists.
+- Teacher sees only own courses; admin sees all (read-only on grades); student sees only own submissions, never other students' names in similarity (only own score, and only when `show_similarity_to_students`).
+
+## 7. Endpoints (v1)
+
+Auth & me: `POST auth/register`, `POST auth/login`, `POST auth/logout`, `GET auth/me`, `POST auth/forgot-password`, `POST auth/reset-password`, `PUT me/profile`, `PUT me/password`, `GET me/sessions`, `DELETE me/sessions/{id}`, `DELETE me/sessions` (others), `GET me/notifications`, `POST me/notifications/read` (ids or all), `GET me/dashboard` (role-shaped).
+
+Admin: `GET admin/stats`, `GET|POST admin/users`, `GET|PUT admin/users/{id}`, `POST admin/users/{id}/toggle-active`, `POST admin/users/{id}/reset-password`, `POST admin/users/import` (CSV), `GET admin/courses`, `GET admin/audit-logs`, `GET|PUT admin/settings`, `GET admin/reports/integrity` (flag rates per course).
+
+Courses: `GET|POST courses`, `GET|PUT courses/{id}`, `POST courses/{id}/archive`, `POST courses/{id}/join-code` (regenerate), `POST courses/join` (student, by code), `GET courses/{id}/students`, `POST courses/{id}/students` (by emails), `POST courses/{id}/students/import`, `DELETE courses/{id}/students/{studentId}` (unenrol — keeps submissions), `GET|POST courses/{id}/announcements`, `PUT|DELETE announcements/{id}`, `GET courses/{id}/gradebook`, `GET courses/{id}/gradebook/export` (CSV), `GET|POST courses/{id}/references`, `DELETE references/{id}`.
+
+Assignments: `GET courses/{id}/assignments`, `POST courses/{id}/assignments`, `GET|PUT assignments/{id}`, `POST assignments/{id}/publish`, `POST assignments/{id}/close`, `POST assignments/{id}/duplicate`, `DELETE assignments/{id}` (only without submissions), `PUT assignments/{id}/rubric`, `POST assignments/{id}/rubric/suggest` (AI with fallback), `POST|DELETE assignments/{id}/files`, `GET assignment-files/{id}/download`, `GET assignments/{id}/stats`.
+
+Submissions: `GET assignments/{id}/submissions` (teacher; filters status, flagged, late, search), `GET assignments/{id}/my-submission` (student), `POST assignments/{id}/submit` (multipart `file`, `note`), `GET submissions/{id}`, `GET submissions/{id}/versions`, `GET versions/{id}/download`, `GET versions/{id}/text`, `PUT submissions/{id}/grade` (rubric scores, raw score, feedback, feedback_source), `POST submissions/{id}/feedback-draft` (AI), `POST submissions/{id}/release`, `POST assignments/{id}/release-grades`, `GET receipts/{code}` (public), `GET versions/{id}/receipt` (receipt data).
+
+Similarity: `GET assignments/{id}/similarity` (matches list + summary + distribution), `GET similarity/{matchId}` (both texts + passages), `PUT similarity/{matchId}/review`, `POST assignments/{id}/similarity/recheck`, `GET review-queue` (teacher: pending flagged matches across courses).
+
+## 8. Frontend conventions (mirror DineFlow, our own look)
+
+```
+web/src/
+  app/        router.jsx (route tree, lazy pages), providers.jsx, RequireAuth / RequireRole guards
+  core/       http.js (apiRequest never throws → {ok,data,message,code,errors,meta,status}), csrf, query.js (QueryClient), auth.js (useMe, login/logout), theme.js, format.js (dates, scores, file sizes)
+  features/<domain>/  <Domain>Page.jsx at root, <domain>Api.js, hooks/use<Domain>.js (query-key factory + hooks), components/
+  shared/ui/   design-system primitives (index.js barrel)
+  shared/layout/ AppShell, Sidebar, Topbar, PageContainer, navigation.js (role-aware nav drives sidebar + section tabs + breadcrumbs)
+  shared/motion/ Reveal, Stagger, CountUp
+  shared/lib/  cn.js, download.js
+  styles/globals.css  the ONLY place colour tokens live
+```
+
+- Data: TanStack Query, staleTime 30s, no refetch on focus, retries only network/5xx, key factories per feature, mutations invalidate exact keys. No fetch in `useEffect`. No duplicate requests on mount.
+- Forms: react-hook-form + zod; server 422 `errors` mapped back onto fields.
+- Every list is a `DataTable` (toolbar, search, filter chips, column picker, pagination 10/25/50/100, row actions, mobile cards < 640px, no horizontal scroll on phones). Every select is the custom `Select` (never native). Detail/edit flows use `SideSheet`; destructive actions `ConfirmDialog`.
+- Loading = skeletons shaped like the content; empty = `EmptyState` with a next action; errors = `ErrorState` with retry.
+- Safari 15 / older iPad: Tailwind 3.4, hex colours only (no `oklch`, no `color-mix`), `100vh` fallback before `100dvh`, safe-area insets, 16px inputs on touch, 44px tap targets, no layout-critical `:has()`, no `structuredClone` / `Array.at` without guard, parse only ISO dates, `-webkit-` prefixes for sticky/backdrop.
+- Motion: opacity + 6px rise, 160–260ms, `cubic-bezier(0.22,1,0.36,1)`; stagger ≤ 12 items; CountUp for figures; `prefers-reduced-motion` honoured. No scale, no bounce, no gradients, no glow.
+
+### Design tokens ("Iris" — light default, "Night" dark)
+
+| Token | Light | Night |
+|---|---|---|
+| canvas | `#f4f3f8` | `#0f0e15` |
+| surface / sunk / hover | `#ffffff` / `#f8f7fb` / `#f1f0f7` | `#17151f` / `#121019` / `#1f1c29` |
+| line / line-strong | `#e4e2ec` / `#d3d0e0` | `#2a2737` / `#3a364a` |
+| ink / muted / subtle | `#17151f` / `#5b5869` / `#8a8798` | `#ecebf3` / `#a3a0b3` / `#77748a` |
+| sidebar / sidebar-ink / sidebar-muted / sidebar-active | `#15131d` / `#e9e7f2` / `#9b98ab` / `#2a2638` | `#0b0a10` / same / same / `#221f2e` |
+| action / hover / soft / on-action | `#5b4fe0` / `#4c40cf` / `#eeecfd` / `#ffffff` | `#7c72ff` / `#8f86ff` / `#231f3d` / `#ffffff` |
+| success / soft | `#16794c` / `#e5f4ec` | `#3fbf7f` / `#12261c` |
+| warning / soft | `#b5650a` / `#fdf1e1` | `#f0a44b` / `#2a1f10` |
+| danger / soft | `#c8333f` / `#fbe9ea` | `#f06872` / `#2c1417` |
+| info / soft | `#2563c9` / `#e8f0fc` | `#6fa3ff` / `#131f33` |
+| highlight-1..4 (match passages) | `#fde68a` `#bfdbfe` `#fbcfe8` `#bbf7d0` | `#5c4a10` `#1e3a5f` `#5a1f3d` `#1d4a30` |
+
+Similarity bands: `< 25` low (success), `25 – threshold` watch (warning), `≥ threshold` high (danger).
+Fonts: Figtree (body, tabular numbers), Manrope (display: headings, figures, buttons), JetBrains Mono (receipts, hashes, code). Self-hosted via `@fontsource-variable`.
+
+## 9. Roles and screens
+
+| Role | Screens |
+|---|---|
+| Student | Dashboard (due soon, recent grades, receipts), Courses (join by code), Course (assignments, announcements), Assignment (brief, rubric, submit, version history, receipt, grade + rubric breakdown + feedback), My submissions, Grades |
+| Teacher | Dashboard (to grade, flagged, upcoming deadlines), Courses, Course (assignments, students, announcements, gradebook, references, settings), Assignment editor (details, rules, rubric with AI suggest, files, starter text), Assignment (overview stats, submissions table, similarity report + distribution), Grading workspace (document viewer + rubric + feedback + AI draft), Compare view (side-by-side highlighted passages + review), Review queue |
+| Admin | Overview (stats, charts), Users (CRUD, CSV import, activate/deactivate), Courses (all), Integrity report, Audit log, Settings |
+| All | Sign in, register (student), forgot/reset password, profile, security (password + active sessions), notifications, public receipt verification `/verify/:code` |
+
+## 10. Deployment plan
+
+- Web: Vercel (static build). `vercel.json` rewrites `/api/*` and `/sanctum/*` to the API origin so cookies stay first-party.
+- API: Docker image (nginx + php-fpm + queue worker + scheduler via supervisord) on Azure App Service for Containers (student credit) or Render. Vercel serverless is not suitable for Laravel queues/scheduler and has no persistent disk.
+- DB: Neon PostgreSQL (free). Files: S3-compatible bucket (Cloudflare R2 free tier) or Azure Blob.

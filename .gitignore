@@ -1,0 +1,17 @@
+node_modules/
+.pgdata/
+.env
+.env.*
+!.env.example
+api/vendor/
+api/storage/*.key
+api/storage/logs/*
+api/storage/framework/**/*
+!api/storage/framework/**/.gitignore
+api/storage/app/private/*
+api/public/storage
+web/dist/
+*.log
+.DS_Store
+.idea/
+.vscode/
