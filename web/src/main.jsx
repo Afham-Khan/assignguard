@@ -1,10 +1,17 @@
+import '@fontsource-variable/figtree'
+import '@fontsource-variable/manrope'
+import '@fontsource-variable/jetbrains-mono'
+import './styles/globals.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.jsx'
+import { RouterProvider } from 'react-router/dom'
+import { Providers } from './app/providers'
+import { router } from './app/router'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <Providers>
+      <RouterProvider router={router} />
+    </Providers>
   </StrictMode>,
 )

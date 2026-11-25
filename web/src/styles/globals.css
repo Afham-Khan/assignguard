@@ -1,0 +1,276 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * AssignGuard design tokens — the ONLY place colours live (docs/ARCHITECTURE.md §8).
+ * "Iris" (light, default) and "Night" (dark). Hex only: no oklch / color-mix (Safari 15).
+ * Values from the §8 table are exact; the few extra roles below each table (sidebar hover/line, action-line,
+ * overlay, shadow tint) are derived from them for states the table does not name.
+ */
+:root,
+[data-theme='light'] {
+  --canvas: #f4f3f8;
+  --surface: #ffffff;
+  --surface-sunk: #f8f7fb;
+  --surface-hover: #f1f0f7;
+  --line: #e4e2ec;
+  --line-strong: #d3d0e0;
+  --ink: #17151f;
+  --ink-muted: #5b5869;
+  --ink-subtle: #8a8798;
+
+  --sidebar: #15131d;
+  --sidebar-ink: #e9e7f2;
+  --sidebar-muted: #9b98ab;
+  --sidebar-active: #2a2638;
+
+  --action: #5b4fe0;
+  --action-hover: #4c40cf;
+  --action-soft: #eeecfd;
+  --on-action: #ffffff;
+
+  --success: #16794c;
+  --success-soft: #e5f4ec;
+  --warning: #b5650a;
+  --warning-soft: #fdf1e1;
+  --danger: #c8333f;
+  --danger-soft: #fbe9ea;
+  --info: #2563c9;
+  --info-soft: #e8f0fc;
+
+  --highlight-1: #fde68a;
+  --highlight-2: #bfdbfe;
+  --highlight-3: #fbcfe8;
+  --highlight-4: #bbf7d0;
+
+  /* derived */
+  --sidebar-hover: #1f1c29;
+  --sidebar-line: #26232f;
+  --action-line: #d6d2fa;
+  --overlay: rgba(18, 16, 27, 0.44);
+  --shadow-tint: 23 21 31;
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --canvas: #0f0e15;
+  --surface: #17151f;
+  --surface-sunk: #121019;
+  --surface-hover: #1f1c29;
+  --line: #2a2737;
+  --line-strong: #3a364a;
+  --ink: #ecebf3;
+  --ink-muted: #a3a0b3;
+  --ink-subtle: #77748a;
+
+  --sidebar: #0b0a10;
+  --sidebar-ink: #e9e7f2;
+  --sidebar-muted: #9b98ab;
+  --sidebar-active: #221f2e;
+
+  --action: #7c72ff;
+  --action-hover: #8f86ff;
+  --action-soft: #231f3d;
+  --on-action: #ffffff;
+
+  --success: #3fbf7f;
+  --success-soft: #12261c;
+  --warning: #f0a44b;
+  --warning-soft: #2a1f10;
+  --danger: #f06872;
+  --danger-soft: #2c1417;
+  --info: #6fa3ff;
+  --info-soft: #131f33;
+
+  --highlight-1: #5c4a10;
+  --highlight-2: #1e3a5f;
+  --highlight-3: #5a1f3d;
+  --highlight-4: #1d4a30;
+
+  /* derived */
+  --sidebar-hover: #16141e;
+  --sidebar-line: #1d1a26;
+  --action-line: #3a3466;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow-tint: 0 0 0;
+
+  color-scheme: dark;
+}
+
+@layer base {
+  :root {
+    --topbar-h: 60px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  html {
+    @apply bg-canvas;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-canvas font-body text-sm text-ink antialiased;
+    min-height: 100vh;
+    min-height: 100dvh;
+    font-feature-settings: 'tnum' 1, 'cv11' 1;
+    font-variant-numeric: tabular-nums;
+    text-rendering: optimizeLegibility;
+  }
+
+  #root {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display text-ink;
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background: var(--action-soft);
+    color: var(--ink);
+  }
+
+  /* One visible focus ring everywhere (keyboard only). Components may draw their own ring instead. */
+  :focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--action);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  /* iOS zooms into inputs under 16px: touch devices get 16px fields. */
+  @media (pointer: coarse) {
+    input:not([type='checkbox']):not([type='radio']),
+    textarea,
+    select {
+      font-size: 16px;
+    }
+  }
+
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    @apply font-mono;
+    font-feature-settings: normal;
+  }
+
+  /* Firefox + Chromium scrollbars, themed. */
+  * {
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--ink-subtle);
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer components {
+  /* Skeleton: a quiet shimmer on the sunk surface; reduced motion keeps the solid block. */
+  .skeleton {
+    background-color: var(--surface-hover);
+    background-image: linear-gradient(90deg, transparent 0%, var(--surface-sunk) 50%, transparent 100%);
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+
+  .sidebar-scroll {
+    scrollbar-color: var(--sidebar-active) transparent;
+  }
+  .sidebar-scroll::-webkit-scrollbar-thumb {
+    background: var(--sidebar-active);
+    background-clip: content-box;
+  }
+
+}
+
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+  }
+  .screen-h {
+    height: 100vh;
+    height: 100dvh;
+  }
+  .min-screen-h {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  .pt-safe {
+    padding-top: var(--safe-top);
+  }
+  .pb-safe {
+    padding-bottom: var(--safe-bottom);
+  }
+  .pl-safe {
+    padding-left: var(--safe-left);
+  }
+  .sticky-safe {
+    position: -webkit-sticky;
+    position: sticky;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Reduced motion: no rises, slides or shimmer — content simply appears. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton {
+    background-image: none;
+  }
+}
