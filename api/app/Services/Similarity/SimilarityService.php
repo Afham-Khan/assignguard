@@ -304,7 +304,7 @@ class SimilarityService
             ->keyBy('submission_id');
 
         $newlyFlagged = [];
-        $submissions = Submission::query()->whereIn('id', $submissionIds)->get(['id', 'flagged', 'similarity_score', 'similarity_status']);
+        $submissions = Submission::query()->whereIn('id', $submissionIds)->get(['id', 'flagged', 'flag_notified_at', 'similarity_score', 'similarity_status']);
 
         foreach ($submissions as $submission) {
             $row = $stats->get($submission->id);
@@ -316,6 +316,9 @@ class SimilarityService
             }
 
             $submission->forceFill(['similarity_score' => $score, 'flagged' => $flagged]);
+            if (! $flagged) {
+                $submission->flag_notified_at = null;   // the next time it is flagged is news again
+            }
             if ($submission->isDirty()) {
                 $submission->save();
             }
@@ -445,7 +448,13 @@ class SimilarityService
         DB::select('SELECT pg_advisory_xact_lock(?, ?)', [self::LOCK_NAMESPACE, $assignment->id]);
     }
 
-    /** @param  list<int>  $submissionIds */
+    /**
+     * Tell the teacher about submissions that are flagged and not yet notified for this flagged state.
+     * flag_notified_at is claimed with a conditional UPDATE, so a re-upload that is flagged again (or two
+     * workers finishing together) never sends a second notification. recompute() clears it on unflag.
+     *
+     * @param  list<int>  $submissionIds
+     */
     private function notifyFlagged(array $submissionIds, Assignment $assignment): void
     {
         if ($submissionIds === []) {
@@ -453,7 +462,26 @@ class SimilarityService
         }
 
         $teacher = $assignment->loadMissing('course.teacher')->course->teacher;
-        Submission::query()->whereIn('id', $submissionIds)->where('flagged', true)->get()
-            ->each(fn (Submission $submission) => $teacher?->notify(new HighSimilarityDetected($submission)));
+        $submissions = Submission::query()->whereIn('id', $submissionIds)->flagged()->whereNull('flag_notified_at')->get();
+
+        foreach ($submissions as $submission) {
+            $claimed = Submission::query()->whereKey($submission->id)->flagged()->whereNull('flag_notified_at')
+                ->update(['flag_notified_at' => now()]);
+
+            if ($claimed === 1 && $teacher) {
+                $teacher->notify(new HighSimilarityDetected($submission, $this->topOpenMatchId($submission)));
+            }
+        }
+    }
+
+    /** The highest-scoring match that is not dismissed: where the teacher's compare view should open. */
+    private function topOpenMatchId(Submission $submission): ?int
+    {
+        return SimilarityMatch::query()
+            ->where(fn ($q) => $q->where('submission_a_id', $submission->id)->orWhere('submission_b_id', $submission->id))
+            ->where('review_status', '!=', MatchReview::Dismissed->value)
+            ->orderByDesc('score')
+            ->orderBy('id')
+            ->value('id');
     }
 }

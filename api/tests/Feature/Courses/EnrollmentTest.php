@@ -6,7 +6,7 @@ use App\Models\Assignment;
 use App\Models\Course;
 use App\Models\Submission;
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\PasswordLink;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -185,8 +185,8 @@ class EnrollmentTest extends TestCase
         $this->assertSame('FA23-BSE-050', $hira->student_no);
         $this->assertTrue($this->course->hasStudent($hira));
         $this->assertTrue($this->course->hasStudent($existing));
-        Notification::assertSentTo($hira, ResetPassword::class);
-        Notification::assertNotSentTo($existing, ResetPassword::class);
+        Notification::assertSentTo($hira, PasswordLink::class);
+        Notification::assertNotSentTo($existing, PasswordLink::class);
         $this->assertDatabaseHas('audit_logs', ['action' => 'course.students_imported']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.created', 'subject_id' => $hira->id]);
     }

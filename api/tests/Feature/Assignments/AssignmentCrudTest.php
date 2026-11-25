@@ -257,4 +257,18 @@ class AssignmentCrudTest extends TestCase
         $this->assertApiError($this->getJson('/api/v1/assignments/999999'), 404, 'not-found');
         $this->assertSame(0, Assignment::count());
     }
+
+    public function test_default_file_limit_comes_from_settings_and_never_exceeds_the_site_limit(): void
+    {
+        $settings = app(SettingsService::class);
+        $this->signIn($this->teacher);
+
+        $settings->setMany(['default_max_file_mb' => 15, 'max_upload_mb' => 20]);
+        $this->postJson("/api/v1/courses/{$this->course->id}/assignments", $this->payload())->assertCreated()
+            ->assertJsonPath('data.max_file_mb', 15);
+
+        $settings->setMany(['max_upload_mb' => 8]);
+        $this->postJson("/api/v1/courses/{$this->course->id}/assignments", $this->payload())->assertCreated()
+            ->assertJsonPath('data.max_file_mb', 8);
+    }
 }

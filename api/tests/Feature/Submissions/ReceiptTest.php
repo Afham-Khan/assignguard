@@ -35,7 +35,8 @@ class ReceiptTest extends TestCase
             ->assertJsonPath('data.student.student_no', 'FA23-BSE-042')
             ->assertJsonPath('data.course.code', 'SE-312')
             ->assertJsonPath('data.assignment.title', 'A2: REST API Design Report')
-            ->assertJsonPath('data.verify_url', "http://localhost:5180/verify/{$version->receipt_code}");
+            ->assertJsonPath('data.verify_url', "http://localhost:5180/verify/{$version->receipt_code}")
+            ->assertJsonPath('data.institution', 'AssignGuard University');
     }
 
     public function test_public_verify_reveals_only_initials(): void

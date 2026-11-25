@@ -44,6 +44,22 @@ class NotificationsTest extends TestCase
         $this->getJson('/api/v1/me/notifications?unread=1')->assertJsonPath('meta.total', 12);
     }
 
+    public function test_per_page_accepts_any_size_from_5_to_100(): void
+    {
+        $user = $this->signIn();
+        $this->notify($user, 8);
+
+        $this->getJson('/api/v1/me/notifications?per_page=5')->assertOk()
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.per_page', 5)
+            ->assertJsonPath('meta.last_page', 2);
+        $this->getJson('/api/v1/me/notifications?per_page=7')->assertJsonPath('meta.per_page', 7);
+        $this->getJson('/api/v1/me/notifications?per_page=4')->assertJsonPath('meta.per_page', 10);
+        $this->getJson('/api/v1/me/notifications?per_page=500')->assertJsonPath('meta.per_page', 10);
+        $this->getJson('/api/v1/me/notifications?per_page=abc')->assertJsonPath('meta.per_page', 10);
+        $this->getJson('/api/v1/me/notifications')->assertJsonPath('meta.per_page', 10);
+    }
+
     public function test_marks_selected_notifications_read(): void
     {
         $user = $this->signIn();

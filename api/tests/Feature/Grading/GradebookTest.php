@@ -51,6 +51,19 @@ class GradebookTest extends TestCase
             ->assertJsonPath('data.students.0.total.percent', null);
     }
 
+    public function test_scheduled_assignments_stay_out_of_the_gradebook(): void
+    {
+        $this->assignment(['title' => 'Scheduled', 'publish_at' => now()->addDay(), 'due_at' => now()->addWeeks(2)]);
+        $this->assignment(['title' => 'Released earlier', 'publish_at' => now()->subDay(), 'due_at' => now()->addWeeks(3)]);
+        $this->signIn($this->teacher);
+
+        $titles = collect($this->getJson("/api/v1/courses/{$this->course->id}/gradebook")->assertOk()->json('data.assignments'))->pluck('title');
+        $this->assertSame(['A1', 'A2', 'Released earlier'], $titles->all());
+
+        $csv = $this->get("/api/v1/courses/{$this->course->id}/gradebook/export")->assertOk()->streamedContent();
+        $this->assertStringNotContainsString('Scheduled', $csv);
+    }
+
     public function test_csv_export_is_formula_safe(): void
     {
         $this->signIn($this->teacher);

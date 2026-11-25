@@ -34,6 +34,13 @@ class CourseResource extends JsonResource
             'students_count' => $this->whenCounted('students'),
             'assignments_count' => $this->whenCounted('assignments'),
             'pending_grading_count' => $this->whenCounted('pending_grading'),
+            'next_due' => $this->when($this->relationLoaded('nextDue'), fn () => $this->nextDue ? [
+                'id' => $this->nextDue->id,
+                'title' => $this->nextDue->title,
+                'due_at' => $this->nextDue->due_at?->toIso8601ZuluString(),
+                'closes_at' => $this->nextDue->closesAt()?->toIso8601ZuluString(),
+                'submitted' => (bool) $this->nextDue->submitted,
+            ] : null),
             'created_at' => $this->created_at?->toIso8601ZuluString(),
             'updated_at' => $this->updated_at?->toIso8601ZuluString(),
         ];

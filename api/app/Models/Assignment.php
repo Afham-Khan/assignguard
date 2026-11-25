@@ -98,6 +98,23 @@ class Assignment extends Model
         return $this->late_until ?? $this->due_at;
     }
 
+    /**
+     * Late joiners: a student who joined the course after the assignment closed was never asked to do it,
+     * so it is "not_required" for them instead of "missing".
+     */
+    public function isRequiredFor(Carbon|string|null $joinedAt): bool
+    {
+        $closesAt = $this->closesAt();
+
+        return $closesAt === null || $joinedAt === null || Carbon::parse($joinedAt)->lte($closesAt);
+    }
+
+    /** Closed by the teacher or past the last moment a file is accepted: no submission now means "missing". */
+    public function isOver(?Carbon $at = null): bool
+    {
+        return $this->status === AssignmentStatus::Closed || (bool) $this->closesAt()?->lt($at ?? now());
+    }
+
     public function isPastDue(?Carbon $at = null): bool
     {
         return $this->due_at !== null && ($at ?? now())->gt($this->due_at);
@@ -126,22 +143,22 @@ class Assignment extends Model
     #[Scope]
     protected function published(Builder $query): void
     {
-        $query->where('status', AssignmentStatus::Published->value)
-            ->where(fn (Builder $q) => $q->whereNull('publish_at')->orWhere('publish_at', '<=', now()));
+        $query->where($query->qualifyColumn('status'), AssignmentStatus::Published->value)
+            ->where(fn (Builder $q) => $q->whereNull($q->qualifyColumn('publish_at'))->orWhere($q->qualifyColumn('publish_at'), '<=', now()));
     }
 
     #[Scope]
     protected function open(Builder $query): void
     {
         $query->published()
-            ->whereRaw('COALESCE(late_until, due_at) >= ?', [now()]);
+            ->whereRaw('COALESCE(assignments.late_until, assignments.due_at) >= ?', [now()]);
     }
 
     #[Scope]
     protected function visibleToStudents(Builder $query): void
     {
-        $query->where('status', '!=', AssignmentStatus::Draft->value)
-            ->where(fn (Builder $q) => $q->whereNull('publish_at')->orWhere('publish_at', '<=', now()));
+        $query->where($query->qualifyColumn('status'), '!=', AssignmentStatus::Draft->value)
+            ->where(fn (Builder $q) => $q->whereNull($q->qualifyColumn('publish_at'))->orWhere($q->qualifyColumn('publish_at'), '<=', now()));
     }
 
     #[Scope]

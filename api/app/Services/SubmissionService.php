@@ -5,12 +5,14 @@ namespace App\Services;
 use App\Enums\AssignmentStatus;
 use App\Enums\DocumentSource;
 use App\Enums\DocumentStatus;
+use App\Enums\MatchReview;
 use App\Enums\SimilarityStatus;
 use App\Enums\SubmissionStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Jobs\ProcessSubmissionVersion;
 use App\Models\Assignment;
 use App\Models\Document;
+use App\Models\SimilarityMatch;
 use App\Models\Submission;
 use App\Models\SubmissionVersion;
 use App\Models\User;
@@ -164,8 +166,9 @@ class SubmissionService
     /**
      * One row per student on the course roster (missing ones included), plus anyone who
      * submitted and was later unenrolled. Users are left-joined to this assignment's submissions.
+     * Row status: the submission's status, else "missing", or "not_required" for a late joiner.
      *
-     * @param  array{search?: ?string, status?: ?string, flagged?: bool, late?: bool, sort?: ?string, direction?: ?string}  $filters
+     * @param  array{search?: ?string, status?: list<string>|string|null, flagged?: bool, late?: bool, sort?: ?string, direction?: ?string}  $filters
      */
     public function roster(Assignment $assignment, array $filters, int $perPage): LengthAwarePaginator
     {
@@ -181,11 +184,25 @@ class SubmissionService
                 ->orWhereNotNull('submissions.id'))
             ->search($filters['search'] ?? null);
 
-        match ($filters['status'] ?? null) {
-            'missing' => $query->whereNull('submissions.id'),
-            'submitted', 'graded', 'returned' => $query->where('submissions.status', $filters['status']),
-            default => null,
-        };
+        // Late joiners (joined after the assignment closed) are "not_required" rather than "missing".
+        $joinedLate = fn (QueryBuilder $sub) => $sub->from('course_student')
+            ->whereColumn('course_student.student_id', 'users.id')
+            ->where('course_student.course_id', $assignment->course_id)
+            ->where('course_student.joined_at', '>', $assignment->closesAt());
+
+        $statuses = (array) ($filters['status'] ?? []);
+        $query->when($statuses, fn (Builder $q) => $q->where(function (Builder $any) use ($statuses, $assignment, $joinedLate) {
+            foreach ($statuses as $status) {
+                match ($status) {
+                    'missing' => $any->orWhere(fn (Builder $w) => $w->whereNull('submissions.id')
+                        ->when($assignment->closesAt(), fn (Builder $l) => $l->whereNotExists($joinedLate))),
+                    'not_required' => $any->orWhere(fn (Builder $w) => $assignment->closesAt()
+                        ? $w->whereNull('submissions.id')->whereExists($joinedLate)
+                        : $w->whereRaw('false')),
+                    default => $any->orWhere('submissions.status', $status),
+                };
+            }
+        }));
 
         $query->when($filters['flagged'] ?? false, fn (Builder $q) => $q->where('submissions.flagged', true))
             ->when($filters['late'] ?? false, fn (Builder $q) => $q->where('submissions.is_late', true));
@@ -202,18 +219,54 @@ class SubmissionService
             ->get()
             ->keyBy('id');
 
-        $enrolled = DB::table('course_student')
+        $joinedAt = DB::table('course_student')
             ->where('course_id', $assignment->course_id)
             ->whereIn('student_id', $page->getCollection()->pluck('id'))
-            ->pluck('student_id')
-            ->flip();
+            ->pluck('joined_at', 'student_id');
 
-        $page->getCollection()->each(function (User $user) use ($submissions, $enrolled) {
-            $user->setRelation('rosterSubmission', $submissions->get($user->getAttribute('submission_id')));
-            $user->setAttribute('is_enrolled', $enrolled->has($user->id));
+        $topMatches = $this->topOpenMatchIds($submissions->keys()->all());
+
+        $page->getCollection()->each(function (User $user) use ($submissions, $joinedAt, $assignment, $topMatches) {
+            $submission = $submissions->get($user->getAttribute('submission_id'));
+            $user->setAttribute('top_match_id', $submission ? ($topMatches[$submission->id] ?? null) : null);
+            $user->setRelation('rosterSubmission', $submission);
+            $user->setAttribute('is_enrolled', $joinedAt->has($user->id));
+            $user->setAttribute('roster_status', $submission?->status->value
+                ?? ($assignment->isRequiredFor($joinedAt->get($user->id)) ? 'missing' : 'not_required'));
         });
 
         return $page;
+    }
+
+    /**
+     * Per submission, its highest-scoring match that is not dismissed (matches only exist for current
+     * versions), so the roster can open the compare view directly. One query for the page.
+     *
+     * @param  list<int>  $submissionIds
+     * @return array<int, int> submission id => match id
+     */
+    private function topOpenMatchIds(array $submissionIds): array
+    {
+        if ($submissionIds === []) {
+            return [];
+        }
+
+        $top = [];
+        SimilarityMatch::query()
+            ->where(fn (Builder $q) => $q->whereIn('submission_a_id', $submissionIds)->orWhereIn('submission_b_id', $submissionIds))
+            ->where('review_status', '!=', MatchReview::Dismissed->value)
+            ->orderByDesc('score')
+            ->orderBy('id')
+            ->get(['id', 'submission_a_id', 'submission_b_id'])
+            ->each(function (SimilarityMatch $match) use (&$top) {
+                foreach ([$match->submission_a_id, $match->submission_b_id] as $id) {
+                    if ($id !== null) {
+                        $top[$id] ??= $match->id;
+                    }
+                }
+            });
+
+        return $top;
     }
 
     private function assertCanSubmit(Assignment $assignment, ?Submission $submission): void

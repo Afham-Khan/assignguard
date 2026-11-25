@@ -3,6 +3,8 @@
 namespace App\Notifications;
 
 use App\Models\Announcement;
+use App\Notifications\Concerns\BrandedMail;
+use App\Support\Display;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -11,7 +13,7 @@ use Illuminate\Support\Str;
 
 class CourseAnnouncementPosted extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use BrandedMail, Queueable;
 
     public function __construct(public readonly Announcement $announcement)
     {
@@ -31,12 +33,13 @@ class CourseAnnouncementPosted extends Notification implements ShouldQueue
         $announcement = $this->announcement->loadMissing('course', 'author');
         $course = $announcement->course;
 
-        return (new MailMessage)
+        return $this->mailMessage()
             ->subject("[{$course->code}] {$announcement->title}")
             ->greeting("Hello {$notifiable->name},")
             ->line("{$announcement->author->name} posted an announcement in {$course->code} {$course->title}:")
+            ->line("**{$announcement->title}**")
             ->line(Str::limit($announcement->body, 600))
-            ->action('Open course', $this->url());
+            ->action('Read announcement', Display::frontendUrl($this->path()));
     }
 
     /**
@@ -53,12 +56,12 @@ class CourseAnnouncementPosted extends Notification implements ShouldQueue
             'course_id' => $announcement->course_id,
             'course_code' => $announcement->course->code,
             'announcement_id' => $announcement->id,
-            'url' => "/courses/{$announcement->course_id}",
+            'url' => $this->path(),
         ];
     }
 
-    private function url(): string
+    private function path(): string
     {
-        return rtrim(config('app.frontend_url'), '/')."/courses/{$this->announcement->course_id}";
+        return "/courses/{$this->announcement->course_id}/announcements";
     }
 }

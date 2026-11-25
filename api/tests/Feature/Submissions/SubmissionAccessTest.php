@@ -185,4 +185,28 @@ class SubmissionAccessTest extends TestCase
         $this->signIn($this->teacher);
         $this->getJson("/api/v1/versions/{$version->id}/text")->assertOk()->assertJsonPath('data.status', 'pending')->assertJsonPath('data.text', null);
     }
+
+    public function test_roster_accepts_several_statuses_and_text_booleans(): void
+    {
+        $assignment = $this->assignment();
+        $ali = $this->namedStudent('Ali Raza', 'FA23-BSE-001');
+        $bina = $this->namedStudent('Bina Khan', 'FA23-BSE-002');
+        $this->namedStudent('Chand Bibi', 'FA23-BSE-003');
+        $this->submissionFor($assignment, $ali, ['status' => 'graded', 'graded_at' => now(), 'final_score' => 40]);
+        $this->submissionFor($assignment, $bina, ['is_late' => true, 'late_days' => 1]);
+        $this->signIn($this->teacher);
+        $url = "/api/v1/assignments/{$assignment->id}/submissions";
+
+        $this->getJson("{$url}?status[]=graded&status[]=missing")->assertOk()->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('data.0.student.name', 'Ali Raza')
+            ->assertJsonPath('data.1.student.name', 'Chand Bibi');
+        $this->getJson("{$url}?status=submitted,graded")->assertJsonPath('meta.total', 2);
+        $this->getJson("{$url}?late=true")->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.student.name', 'Bina Khan');
+        $this->getJson("{$url}?late=0")->assertJsonPath('meta.total', 3);
+        $this->assertApiError($this->getJson("{$url}?status[]=graded&status[]=lost"), 422, 'validation')->assertJsonValidationErrors('status');
+        $this->assertApiError($this->getJson("{$url}?late=maybe"), 422, 'validation')->assertJsonValidationErrors('late');
+
+        $this->signIn($ali);
+        $this->assertApiError($this->getJson("{$url}?status=lost"), 403, 'forbidden');
+    }
 }

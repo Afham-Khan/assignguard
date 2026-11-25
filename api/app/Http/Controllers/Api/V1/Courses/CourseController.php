@@ -24,6 +24,12 @@ class CourseController extends Controller
         return ApiResponse::paginated($courses, CourseResource::class);
     }
 
+    /** Distinct terms of the courses the caller can see (newest first), for filter options. */
+    public function terms(Request $request): JsonResponse
+    {
+        return ApiResponse::ok($this->courses->terms($request->user()));
+    }
+
     public function store(StoreCourseRequest $request): JsonResponse
     {
         $course = $this->courses->create($request->user(), $request->validated());

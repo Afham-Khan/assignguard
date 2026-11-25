@@ -30,9 +30,23 @@ return [
 
     'disks' => [
 
-        'local' => [
+        // Private uploads (submissions, references, handouts) use the disk named "local" (the services' DISK const).
+        // In production set PRIVATE_FILES_DRIVER=s3 to keep them in the S3/R2 bucket (AWS_* below) instead of on
+        // the container's disk, which is lost on redeploy. Unset = a folder on this machine, as in development.
+        'local' => env('PRIVATE_FILES_DRIVER', 'local') === 's3' ? [
+            'driver' => 's3',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION'),
+            'bucket' => env('AWS_BUCKET'),
+            'endpoint' => env('AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'root' => env('PRIVATE_FILES_PREFIX', 'private'),
+            'throw' => false,
+            'report' => false,
+        ] : [
             'driver' => 'local',
-            'root' => storage_path('app/private'),
+            'root' => env('PRIVATE_FILES_ROOT', storage_path('app/private')),
             'serve' => true,
             'throw' => false,
             'report' => false,

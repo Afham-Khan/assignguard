@@ -26,7 +26,8 @@ class RosterRowResource extends JsonResource
                 'student_no' => $this->student_no,
             ],
             'enrolled' => (bool) $this->is_enrolled,
-            'status' => $submission?->status->value ?? 'missing',
+            'status' => $this->roster_status ?? $submission?->status->value ?? 'missing',
+            'top_match_id' => $this->top_match_id,
             'submission' => $submission ? new SubmissionResource($submission) : null,
         ];
     }

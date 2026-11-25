@@ -3,7 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\PasswordLink;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -24,7 +24,7 @@ class PasswordResetTest extends TestCase
             ->assertOk()
             ->assertJsonPath('success', true);
 
-        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
+        Notification::assertSentTo($user, PasswordLink::class, function (PasswordLink $notification) use ($user) {
             $url = $notification->toMail($user)->actionUrl;
 
             return $url === config('app.frontend_url').'/reset-password/'.$notification->token.'?email='.urlencode($user->email);

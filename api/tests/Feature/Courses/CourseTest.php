@@ -5,8 +5,10 @@ namespace Tests\Feature\Courses;
 use App\Models\Assignment;
 use App\Models\Course;
 use App\Models\Submission;
+use App\Models\SubmissionVersion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class CourseTest extends TestCase
@@ -93,8 +95,10 @@ class CourseTest extends TestCase
         Assignment::factory()->for($course)->draft()->create();
         $students = User::factory()->student()->count(3)->create();
         $course->students()->attach($students->pluck('id'), ['joined_at' => now()]);
-        Submission::factory()->for($assignment)->for($students[0], 'student')->create();
+        $toGrade = Submission::factory()->for($assignment)->for($students[0], 'student')->create();
+        $toGrade->update(['current_version_id' => SubmissionVersion::factory()->for($toGrade)->create()->id]);
         Submission::factory()->for($assignment)->for($students[1], 'student')->graded()->create();
+        Submission::factory()->for($assignment)->for($students[2], 'student')->create(['current_version_id' => null]);
 
         $this->signIn($this->teacher);
         $this->getJson('/api/v1/courses')->assertOk()
@@ -129,6 +133,67 @@ class CourseTest extends TestCase
 
         $this->assertApiError($this->getJson('/api/v1/courses?sort=password'), 422, 'validation')
             ->assertJsonValidationErrors('sort');
+    }
+
+    public function test_students_get_next_due_and_can_list_past_courses(): void
+    {
+        $student = User::factory()->student()->create();
+        $active = Course::factory()->for($this->teacher, 'teacher')->create(['code' => 'SE-312']);
+        $quiet = Course::factory()->for($this->teacher, 'teacher')->create(['code' => 'SE-341']);
+        $past = Course::factory()->for($this->teacher, 'teacher')->archived()->create(['code' => 'CS-101']);
+        foreach ([$active, $quiet, $past] as $course) {
+            $course->students()->attach($student, ['joined_at' => now()->subMonth()]);
+        }
+
+        Assignment::factory()->for($active)->create(['title' => 'Later', 'due_at' => now()->addWeek()]);
+        $soon = Assignment::factory()->for($active)->create(['title' => 'Soon', 'due_at' => now()->subDay(), 'late_until' => now()->addDay()]);
+        Assignment::factory()->for($active)->pastDue()->create(['title' => 'Closed already']);
+        Assignment::factory()->for($active)->scheduled()->create(['title' => 'Hidden']);
+        Assignment::factory()->for($active)->draft()->create(['title' => 'Draft', 'due_at' => now()->addHour()]);
+        Submission::factory()->for($soon)->for($student, 'student')->create();
+        Assignment::factory()->for($quiet)->pastDue()->create();
+
+        $this->signIn($student);
+        $this->getJson('/api/v1/courses?sort=code')->assertOk()
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('data.0.code', 'SE-312')
+            ->assertJsonPath('data.0.next_due.id', $soon->id)
+            ->assertJsonPath('data.0.next_due.title', 'Soon')
+            ->assertJsonPath('data.0.next_due.closes_at', $soon->late_until->toIso8601ZuluString())
+            ->assertJsonPath('data.0.next_due.submitted', true)
+            ->assertJsonPath('data.1.next_due', null);
+
+        $this->getJson('/api/v1/courses?archived=all')->assertOk()->assertJsonPath('meta.total', 3);
+        $this->getJson('/api/v1/courses?archived=true')->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.code', 'CS-101')
+            ->assertJsonPath('data.0.is_archived', true);
+
+        $this->signIn($this->teacher);
+        $this->getJson('/api/v1/courses')->assertOk()->assertJsonMissingPath('data.0.next_due');
+    }
+
+    public function test_student_course_list_query_count_does_not_grow_with_courses(): void
+    {
+        $student = User::factory()->student()->create();
+        $enrolInNew = function () use ($student) {
+            $course = Course::factory()->for($this->teacher, 'teacher')->create();
+            $course->students()->attach($student, ['joined_at' => now()]);
+            Assignment::factory()->for($course)->count(2)->create();
+        };
+        $enrolInNew();
+        $this->signIn($student);
+
+        DB::enableQueryLog();
+        $this->getJson('/api/v1/courses')->assertOk();
+        $before = count(DB::getQueryLog());
+
+        $enrolInNew();
+        $enrolInNew();
+        DB::flushQueryLog();
+        $this->getJson('/api/v1/courses')->assertOk()->assertJsonPath('meta.total', 3);
+
+        $this->assertSame($before, count(DB::getQueryLog()));
     }
 
     public function test_show_hides_join_code_from_students(): void
@@ -225,5 +290,28 @@ class CourseTest extends TestCase
     public function test_guest_cannot_list_courses(): void
     {
         $this->assertApiError($this->getJson('/api/v1/courses'), 401, 'not-signed-in');
+    }
+
+    public function test_terms_lists_distinct_terms_visible_to_the_caller(): void
+    {
+        Course::factory()->for($this->teacher, 'teacher')->create(['term' => 'Spring 2026', 'created_at' => now()->subMonths(6)]);
+        Course::factory()->for($this->teacher, 'teacher')->create(['term' => 'Fall 2026']);
+        Course::factory()->for($this->teacher, 'teacher')->archived()->create(['term' => 'Fall 2026']);
+        $enrolled = Course::factory()->create(['term' => 'Summer 2026']);
+        Course::factory()->create(['term' => 'Fall 2025']);
+        $student = User::factory()->student()->create();
+        $enrolled->students()->attach($student, ['joined_at' => now()]);
+
+        $this->signIn($this->teacher);
+        $this->getJson('/api/v1/courses/terms')->assertOk()->assertJsonPath('data', ['Fall 2026', 'Spring 2026']);
+
+        $this->signIn($student);
+        $this->getJson('/api/v1/courses/terms')->assertOk()->assertJsonPath('data', ['Summer 2026']);
+
+        $this->signIn(User::factory()->admin()->create());
+        $this->assertCount(4, $this->getJson('/api/v1/courses/terms')->assertOk()->json('data'));
+
+        $this->app['auth']->forgetGuards();
+        $this->assertApiError($this->getJson('/api/v1/courses/terms'), 401, 'not-signed-in');
     }
 }

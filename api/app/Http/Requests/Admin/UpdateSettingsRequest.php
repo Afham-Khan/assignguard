@@ -32,7 +32,8 @@ class UpdateSettingsRequest extends FormRequest
         return [
             'default_allowed_extensions' => ['sometimes', 'array', 'min:1'],
             'default_allowed_extensions.*' => ['string', 'distinct', Rule::in(TextExtractor::supportedExtensions())],
-            'max_upload_mb' => ['sometimes', 'integer', 'between:1,50'],
+            'max_upload_mb' => ['sometimes', 'integer', 'between:1,25'],
+            'default_max_file_mb' => ['sometimes', 'integer', 'between:1,50'],
             'default_similarity_threshold' => ['sometimes', 'integer', 'between:10,95'],
             'ai_enabled' => ['sometimes', 'boolean'],
             'institution_name' => ['sometimes', 'string', 'min:2', 'max:120'],
@@ -56,7 +57,7 @@ class UpdateSettingsRequest extends FormRequest
     {
         $values = $this->validated();
 
-        foreach (['max_upload_mb', 'default_similarity_threshold'] as $key) {
+        foreach (['max_upload_mb', 'default_max_file_mb', 'default_similarity_threshold'] as $key) {
             if (array_key_exists($key, $values)) {
                 $values[$key] = (int) $values[$key];
             }
